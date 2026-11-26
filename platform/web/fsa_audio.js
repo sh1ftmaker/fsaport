@@ -27,6 +27,21 @@ Module.fsaAudio = {
   peak: 0,
   lastLead: 0,
   scratch: null,
+  // The SETTINGS menu (settings.js): volume 0..1 (applied squared, as the ear
+  // hears it), mute, and hold (the menu pauses the game: the context is
+  // suspended so the queued sound stops at once, and resumed after).
+  volume: 1,
+  muted: false,
+  held: false,
+  applyGain() { if (this.out) this.out.gain.value = this.muted ? 0 : this.volume * this.volume; },
+  setVolume(v) { this.volume = Math.max(0, Math.min(1, Number(v) || 0)); this.applyGain(); },
+  setMuted(m) { this.muted = !!m; this.applyGain(); },
+  hold(on) {
+    this.held = !!on;
+    if (!this.ctx) return;
+    if (this.held) this.ctx.suspend().catch(() => {});
+    else if (this.unlocked) this.ctx.resume().catch(() => {});
+  },
 
   create() {
     if (this.ctx || this.disabled) return;
@@ -38,6 +53,7 @@ Module.fsaAudio = {
       this.ctx = new AC();  // no 32 kHz context here: the buffers are resampled
     }
     this.out = this.ctx.createGain();
+    this.applyGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 2048;
     this.out.connect(this.analyser);
@@ -51,7 +67,7 @@ Module.fsaAudio = {
     if (this.disabled) return;
     this.create();
     if (!this.ctx) return;
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running' && !this.held) this.ctx.resume().catch(() => {});
     if (!this.unlocked) {
       this.unlocked = true;
       const b = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);

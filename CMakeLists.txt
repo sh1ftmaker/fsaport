@@ -110,6 +110,13 @@ target_include_directories(fsa_platform PRIVATE platform
 target_compile_definitions(fsa_platform PRIVATE FSA_PORT=1 FSA_PLATFORM=1)
 target_compile_options(fsa_platform PRIVATE "SHELL:-include ${FSA_GAME}/port/port_prefix.h" -Wno-everything -gline-tables-only)
 target_link_libraries(fsa_platform PRIVATE aurora::core)
+# SETTINGS > ABOUT (platform/settings.cpp): the commit, refreshed every build.
+add_custom_target(fsa_version
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/generated_version/fsa_version.h
+          -P ${CMAKE_SOURCE_DIR}/tools/version.cmake
+  BYPRODUCTS ${CMAKE_BINARY_DIR}/generated_version/fsa_version.h)
+add_dependencies(fsa_platform fsa_version)
+target_include_directories(fsa_platform PRIVATE ${CMAKE_BINARY_DIR}/generated_version)
 
 # --- Endian trap (diagnostics; docs/DIAGNOSTICS.md, "Endian trap") -------------
 # The matching units call __sanitizer_cov_load2/4 before every load
@@ -269,6 +276,7 @@ add_custom_command(TARGET fsa POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/index.html ${CMAKE_BINARY_DIR}/index.html
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/touch.js ${CMAKE_BINARY_DIR}/touch.js
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/view.js ${CMAKE_BINARY_DIR}/view.js
+  COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/settings.js ${CMAKE_BINARY_DIR}/settings.js
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/disc_store.js ${CMAKE_BINARY_DIR}/disc_store.js
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/platform/web/gputrace.js ${CMAKE_BINARY_DIR}/gputrace.js)
 

@@ -356,6 +356,8 @@ void platform_harness_pad(PADStatus* status) {
     record(status, n);
 }
 
+bool platform_harness_drives() { return (g_flags & (kReplay | kScript)) != 0; }
+
 extern "C" {
 
 // From the page before main(): kLockstep | kRecord | kReplay | kScript.

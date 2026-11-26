@@ -64,10 +64,26 @@ Module.fsaClock = {
   fast: false,
   owed: false,
   skip: 0,
+  // The SETTINGS menu (settings.js, docs/SETTINGS.md): while paused no
+  // retrace and no alarm is delivered, so every game thread stays blocked
+  // where it is and the game does not change until it is resumed.
+  paused: false,
+  pause(on) {
+    on = !!on;
+    if (on === this.paused) return;
+    this.paused = on;
+    if (on) { clearTimeout(this.timer); this.timer = 0; return; }
+    this.next = performance.now() + this.period;
+    if (this.fast) this.owed = true;
+    this.armTimer();
+    this.idle();
+  },
   start() {
     this.next = performance.now() + this.period;
     const tick = (now) => {
-      if (this.fast) {
+      if (this.paused) {
+        // nothing: the game is frozen (pause above)
+      } else if (this.fast) {
         this.owed = true;
         this.idle();
       } else if (now >= this.next) {
@@ -83,6 +99,7 @@ Module.fsaClock = {
     requestAnimationFrame(tick);
   },
   deliver() {
+    if (this.paused) return;
     if (this.lockstep && !Module._fsa_is_idle()) { this.owed = true; return; }
     this.owed = this.fast;
     Module._fsa_retrace();
@@ -90,17 +107,18 @@ Module.fsaClock = {
     if (this.fast) this.idle();
   },
   idle() {
-    if (!this.owed || this.idleTimer) return;
+    if (!this.owed || this.idleTimer || this.paused) return;
     this.idleTimer = setTimeout(() => {
       this.idleTimer = 0;
-      if (this.owed && Module._fsa_is_idle()) this.deliver();
+      if (this.owed && !this.paused && Module._fsa_is_idle()) this.deliver();
     }, 0);
   },
   idleTimer: 0,
   armTimer() {
+    if (this.paused) return;
     const ms = Module._fsa_next_timer_ms();
     if (ms < 0 || ms > this.period) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { Module._fsa_timer(); this.armTimer(); }, ms);
+    this.timer = setTimeout(() => { if (this.paused) return; Module._fsa_timer(); this.armTimer(); }, ms);
   },
 };

@@ -38,6 +38,7 @@ u32 platform_retrace_count();               // VI retraces so far (no poll point
 bool platform_lockstep();
 struct PADStatus;
 void platform_harness_pad(struct PADStatus* status);  // every JUTGamePad::read, after the touch pad
+bool platform_harness_drives();  // a script or a replay supplies the pads (live input is ignored)
 
 // netplay.cpp (deluxe, docs/NETPLAY.md): the timeline's hooks in the pad read,
 // and whether frames are being re-simulated after a rollback (no picture, no sound).

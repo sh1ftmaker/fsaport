@@ -41,6 +41,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void fsa_touch_set(int buttons, int stickX, int 
 extern "C" void platform_coop_pads(PADStatus* status);  // platform/coop.cpp (deluxe)
 extern "C" void platform_coop_frame();
 extern "C" int fsa_coop_on();
+extern "C" void platform_settings_pads(PADStatus* status);  // platform/settings.cpp (deluxe)
 
 extern "C" void fsa_pad_after_read(PADStatus* status) {
   PADStatus& p = status[0];
@@ -56,6 +57,9 @@ extern "C" void fsa_pad_after_read(PADStatus* status) {
     if (g_touch.triggerR > p.triggerRight)
       p.triggerRight = g_touch.triggerR;
   }
+  // The SETTINGS menu's way in from the game's main and pause menus
+  // (platform/settings.cpp, deluxe): live pads only, before they are recorded.
+  platform_settings_pads(status);
   // The behaviour harness (platform/harness.cpp): sync points, then replay
   // replaces or record logs all four pads.
   platform_harness_pad(status);
