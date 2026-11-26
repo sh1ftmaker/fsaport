@@ -34,7 +34,7 @@ ninja -C "$BUILD" fsa
 rm -rf "$SITE"
 mkdir -p "$SITE"
 for f in fsa.js fsa.wasm fsa.netregions.json; do cp "$BUILD/$f" "$SITE/"; done
-for f in touch.js view.js gputrace.js disc_store.js; do cp "$ROOT/platform/web/$f" "$SITE/"; done
+for f in touch.js view.js settings.js gputrace.js disc_store.js; do cp "$ROOT/platform/web/$f" "$SITE/"; done
 sed 's|<meta name="fsa-hosting" content="server">|<meta name="fsa-hosting" content="static">|' \
   "$ROOT/platform/web/index.html" > "$SITE/index.html"
 grep -q '<meta name="fsa-hosting" content="static">' "$SITE/index.html" || { echo "index.html: no fsa-hosting meta" >&2; exit 1; }
