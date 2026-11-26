@@ -34,7 +34,8 @@ Module.fsaNetLobby = async function () {
   const head = await Module.fsaDisc.read(0, 0x440);
   const discId = String.fromCharCode(...head.subarray(0, 6)) + '-' + head[7] + '-' + (await sha(await Module.fsaDisc.read(0, 1 << 20))).slice(0, 12);
 
-  let relay = q.get('relay');
+  // The SETTINGS menu's relay address (fsaport.settings) when the URL has none.
+  let relay = q.get('relay') || (window.fsaSettings && window.fsaSettings.get('relay')) || null;
   if (!relay && window.fsaHosting === 'static')
     throw new Error('online play needs a relay server: open the page with ?relay=wss://your-relay/ (docs/NETPLAY.md)');
   if (!relay) {

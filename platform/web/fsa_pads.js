@@ -347,9 +347,51 @@ var FsaPads = (function () {
   // percent in), the digital L / R click at 90% (Aurora: 31150/32767 = 95%),
   // released below 80% so it does not chatter.
   const TRIG_REST = 0.04, CLICK_ON = 0.9, CLICK_OFF = 0.8;
+  // Remapping (the SETTINGS menu, docs/SETTINGS.md): opts.map = {GC button:
+  // control or [controls]}, GC buttons A B X Y Z L R START UP DOWN LEFT RIGHT,
+  // controls the logical names read() gives (a b x y lb rb lt rt back start ls
+  // rs up down left right; lt / rt are the analog triggers). A GC button the
+  // map leaves out keeps its default; null unbinds it. L and R stay analog
+  // when bound to a trigger; bound to a button they read 0 or full.
+  const GC_NAMES = ['A', 'B', 'X', 'Y', 'Z', 'L', 'R', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
+  const CONTROLS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'back', 'start', 'ls', 'rs', 'up', 'down', 'left', 'right'];
+  function defaultMap(face) {
+    return { A: ['a'], B: [face === 'gc' ? 'x' : 'b'], X: [face === 'gc' ? 'b' : 'x'], Y: ['y'], Z: ['rb', 'lb'],
+             L: ['lt'], R: ['rt'], START: ['start'], UP: ['up'], DOWN: ['down'], LEFT: ['left'], RIGHT: ['right'] };
+  }
+  function toGCMapped(o, opts, mem) {
+    const map = defaultMap(opts.face);
+    for (const k of GC_NAMES) {
+      if (!(k in opts.map)) continue;
+      const v = opts.map[k];
+      map[k] = v === null || v === undefined ? [] : Array.isArray(v) ? v : [v];
+    }
+    const on = (c) => (c === 'lt' ? o.lt >= 0.5 : c === 'rt' ? o.rt >= 0.5 : !!o[c]);
+    let bt = 0;
+    for (const k of GC_NAMES) if (k !== 'L' && k !== 'R' && map[k].some(on)) bt |= P[k];
+    const [sx, sy] = stick(o.lx, o.ly, opts.deadzone);
+    const [cx, cy] = stick(o.rx, o.ry, opts.deadzone);
+    const trig = (v) => (v <= TRIG_REST ? 0 : Math.round(Math.min(1, (v - TRIG_REST) / (1 - TRIG_REST)) * 255));
+    const side = (k, key) => {
+      let a = 0, digital = false;
+      for (const c of map[k]) {
+        if (c === 'lt' || c === 'rt') a = Math.max(a, o[c]);
+        else if (o[c]) digital = true;
+      }
+      mem[key] = a >= CLICK_ON || (mem[key] && a > CLICK_OFF);
+      if (digital) return [255, true];
+      return [trig(a), mem[key]];
+    };
+    const [tl, clickL] = side('L', 'clickL');
+    const [tr, clickR] = side('R', 'clickR');
+    if (clickL) bt |= P.L;
+    if (clickR) bt |= P.R;
+    return { buttons: bt, sx, sy, cx, cy, tl, tr };
+  }
   function toGC(o, opts, mem) {
     opts = opts || { face: 'label', deadzone: 0.15 };
     mem = mem || {};
+    if (opts.map) return toGCMapped(o, opts, mem);
     let bt = 0;
     if (o.a) bt |= P.A;
     if (opts.face === 'gc') { if (o.x) bt |= P.B; if (o.b) bt |= P.X; }
@@ -376,6 +418,7 @@ var FsaPads = (function () {
                  [P.UP, 'Up'], [P.DOWN, 'Down'], [P.LEFT, 'Left'], [P.RIGHT, 'Right']];
   const buttonNames = (bits) => NAMES.filter(([m]) => bits & m).map(([, n]) => n);
 
-  return { P, LAYOUTS, identify, layoutFor, read, toGC, options, stick, hatDir, platformOf, buttonNames, BUTTONS };
+  return { P, LAYOUTS, identify, layoutFor, read, toGC, options, stick, hatDir, platformOf, buttonNames, BUTTONS,
+           GC_NAMES, CONTROLS, defaultMap };
 })();
 if (typeof module === 'object' && module && module.exports) module.exports = FsaPads;

@@ -43,7 +43,14 @@
 //   ?padtest=1     the controller test panel open at start (roster: Pads)
 //   ?padface= ?deadzone= ?padjoin=   gamepad options (fsa_pads.js)
 //   window.fsaCoop  state(), join(dev|null), leave(slot), assign(dev, slot), devices(),
-//                   rumble(on?), motors(), padtest(on?)
+//                   rumble(on?), motors(), padtest(on?), options(o?), remap(), list(),
+//                   roster(mode?)
+//
+// The SETTINGS menu (settings.js, docs/SETTINGS.md) keeps these per device:
+// the dead zone and face layout (?deadzone / ?padface still win for a visit),
+// rumble, the remapping of every GameCube button per keyboard set and per
+// gamepad family (fsaport.remap), and whether the roster is shown. While the
+// menu is open the devices drive nobody (no joins, neutral pads).
 //
 // Off by default in harness runs (?script= / ?inputs=: the script drives the
 // pads) and in netplay rooms (each browser is one seat; its devices all drive
@@ -76,6 +83,28 @@ Module.fsaCoopInit = function () {
     NumpadAdd: P.R, NumpadSubtract: P.L,
   };
   const LEAVE_KEY = { kbA: 'Backquote', kbB: 'Backspace' };
+  // Remapping (SETTINGS > CONTROLS): {kbA: {GC: code}, kbB: {...}, pads: {family: {GC: control}}}.
+  // A keyboard binding takes the key from whatever it did before and replaces
+  // every default key of that GameCube control.
+  const KEY_DEFAULT = { kbA: KEYS_A, kbB: KEYS_B };
+  const GCK = { A: P.A, B: P.B, X: P.X, Y: P.Y, Z: P.Z, L: P.L, R: P.R, START: P.START,
+                SUP: 'up', SDOWN: 'down', SLEFT: 'left', SRIGHT: 'right' };
+  let remap = {};
+  const keyMaps = { kbA: KEYS_A, kbB: KEYS_B };
+  function loadRemap() {
+    try { remap = JSON.parse(localStorage.getItem('fsaport.remap') || '{}') || {}; } catch (e) { remap = {}; }
+    for (const set of ['kbA', 'kbB']) {
+      const m = Object.assign({}, KEY_DEFAULT[set]);
+      const over = remap[set] || {};
+      for (const g in over) {
+        if (!(g in GCK)) continue;
+        for (const c in m) if (m[c] === GCK[g]) delete m[c];
+      }
+      for (const g in over) if (g in GCK && over[g]) m[over[g]] = GCK[g];
+      keyMaps[set] = m;
+    }
+    for (const d of devs.values()) d.popts = null;
+  }
 
   // --- Devices ------------------------------------------------------------------
   // id -> { id, kind: 'kbA'|'kbB'|'touch'|'pad', name, slot (-1 = follows P1),
@@ -110,7 +139,8 @@ Module.fsaCoopInit = function () {
     const t = e.target;
     return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   };
-  const owns = (code) => code in KEYS_A || code in KEYS_B || code === LEAVE_KEY.kbA || code === LEAVE_KEY.kbB;
+  const owns = (code) => code in keyMaps.kbA || code in keyMaps.kbB || code in KEYS_A || code in KEYS_B ||
+                         code === LEAVE_KEY.kbA || code === LEAVE_KEY.kbB;
   window.addEventListener('keydown', (e) => {
     if (typing(e) || !owns(e.code)) return;
     down.add(e.code);
@@ -154,7 +184,8 @@ Module.fsaCoopInit = function () {
 
   // Gamepads: fsa_pads.js recognises the pad and reads it with the browser's
   // standard mapping or its family's raw layout.
-  const popts = FsaPads.options(q);
+  const sq = window.fsaSettings ? window.fsaSettings.params() : q;  // stored settings under the URL's
+  const popts = FsaPads.options(sq);
   function padRead(d, gp) {
     if (!d.lay || d.gpid !== gp.id || d.mapping !== gp.mapping) {
       d.lay = FsaPads.layoutFor(gp);
@@ -162,20 +193,27 @@ Module.fsaCoopInit = function () {
       d.mapping = gp.mapping;
       d.mem = {};
       d.gmem = {};
+      d.popts = null;
       log(`${d.name}: ${d.lay.info.family}, mapping "${gp.mapping}", layout ${d.lay.name}`);
+    }
+    if (!d.popts) {
+      const m = (remap.pads || {})[d.lay.info.family];
+      d.popts = m && Object.keys(m).length ? Object.assign({}, popts, { map: m }) : popts;
     }
     d.gp = gp;
     d.lg = FsaPads.read(gp, d.lay, d.mem);
-    return FsaPads.toGC(d.lg, popts, d.gmem);
+    return FsaPads.toGC(d.lg, d.popts, d.gmem);
   }
   const active = (st) => st.buttons || st.sx || st.sy || st.cx || st.cy || st.tl > 30 || st.tr > 30;
 
   // --- Players ------------------------------------------------------------------
   let enabled = false;
   const now = () => performance.now();
+  // SETTINGS > PLAYERS > Max players (?maxplayers=N): joins stop at N.
+  let maxPlayers = Math.max(1, Math.min(SLOTS, Number(sq.get('maxplayers')) || SLOTS));
   function freeSlot() {
-    for (let s = 1; s < SLOTS; s++) if (!(joined >> s & 1)) return s;  // a slot not in the game
-    for (let s = 1; s < SLOTS; s++) if (!slots[s]) return s;           // in the game, nobody driving it
+    for (let s = 1; s < maxPlayers; s++) if (!(joined >> s & 1)) return s;  // a slot not in the game
+    for (let s = 1; s < maxPlayers; s++) if (!slots[s]) return s;           // in the game, nobody driving it
     return -1;
   }
   function request(slot, on) {
@@ -233,8 +271,11 @@ Module.fsaCoopInit = function () {
           if (!(joined >> s & 1) && slots[s]) { const d = devs.get(slots[s]); if (d) d.slot = -1; slots[s] = null; }
       }
     }
-    kbA.st = keyState(KEYS_A);
-    kbB.st = keyState(KEYS_B);
+    kbA.st = keyState(keyMaps.kbA);
+    kbB.st = keyState(keyMaps.kbB);
+    // The SETTINGS menu is open: it reads the devices itself; nobody joins,
+    // leaves or plays (the game is paused, or in a room gets neutral pads).
+    const menu = !!(window.fsaSettings && window.fsaSettings.isOpen());
     touch.st = touchSt;
     const gps = navigator.getGamepads ? navigator.getGamepads() : [];
     const seen = new Set();
@@ -281,7 +322,7 @@ Module.fsaCoopInit = function () {
         start = (lg.start && popts.join.has('start')) || (lg.guide && popts.join.has('guide')) ||
                 (d.fresh && lg.a && popts.join.has('a')) || (d.prevStart && (lg.start || lg.guide || lg.a));
       }
-      const pressed = start && !d.prevStart;
+      const pressed = start && !d.prevStart && !menu;
       d.prevStart = start;
       if (pressed && d.slot < 0 && !net) {
         // Join: set B's Start, or Start on a gamepad / the touch pad once some
@@ -296,7 +337,7 @@ Module.fsaCoopInit = function () {
       }
       // Leave by holding Back / the set's leave key.
       const leaveHeld = d.kind === 'pad' ? !!(d.lg && d.lg.back) : d.kind in LEAVE_KEY && down.has(LEAVE_KEY[d.kind]);
-      if (leaveHeld && d.slot > 0) {
+      if (leaveHeld && d.slot > 0 && !menu) {
         if (!d.leaveSince) d.leaveSince = t;
         else if (t - d.leaveSince > HOLD_LEAVE_MS) { d.leaveSince = 0; leave(d.slot); }
       } else d.leaveSince = 0;
@@ -308,7 +349,7 @@ Module.fsaCoopInit = function () {
       const acc = zero();
       let any = false;
       for (const d of devs.values()) {
-        if (d.swallow) continue;
+        if (d.swallow || menu) continue;
         if (s === 0 ? d.slot === 0 || d.slot < 0 : d.slot === s) {
           const st = d.st;
           acc.buttons |= st.buttons;
@@ -357,8 +398,8 @@ Module.fsaCoopInit = function () {
   // for 250 ms (Chrome caps an effect at 5 s, and a stop that never comes must
   // not leave a pad buzzing).
   const motor = [0, 0, 0, 0];
-  let rumbleOn = q.get('rumble') !== '0';
-  try { if (q.get('rumble') === null && localStorage.getItem('fsaRumble') === '0') rumbleOn = false; } catch (e) {}
+  let rumbleOn = sq.get('rumble') !== '0';
+  try { if (sq.get('rumble') === null && localStorage.getItem('fsaRumble') === '0') rumbleOn = false; } catch (e) {}
   let rumbleCalls = 0;
   Module.fsaPadMotor = (chan, cmd) => {
     if (chan >= 0 && chan < SLOTS) motor[chan] = cmd === 1 ? 1 : 0;
@@ -393,6 +434,7 @@ Module.fsaCoopInit = function () {
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const d of devs.values()) rumbleStop(d); });
   function setRumble(on) {
     rumbleOn = !!on;
+    if (window.fsaSettings) window.fsaSettings.set('rumble', rumbleOn ? 1 : 0, true);
     try { localStorage.setItem('fsaRumble', rumbleOn ? '1' : '0'); } catch (e) {}
     if (!rumbleOn) for (const d of devs.values()) rumbleStop(d);
     log('rumble ' + (rumbleOn ? 'on' : 'off'));
@@ -411,6 +453,7 @@ Module.fsaCoopInit = function () {
 #coop .p b{color:var(--c);font-weight:700}
 #coop button{pointer-events:auto;font:inherit;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid #555;
   background:#222;color:#ddd;cursor:pointer}
+#coop.hidden{display:none}
 #coop .hint{background:rgba(0,0,0,.5);border-radius:5px;padding:2px 6px;opacity:.8}
 #coop.min .hint{display:none}
 #coop .flash{animation:coopflash .9s ease-out}
@@ -422,6 +465,16 @@ Module.fsaCoopInit = function () {
   document.body.append(box);
   let lastRoster = '';
   let hintUntil = now() + 15000;
+  // On screen: 'auto' (shown for a few seconds after a change, and while a
+  // player slot waits for a device), 'on', 'off' (SETTINGS > PLAYERS).
+  let rosterMode = (window.fsaSettings && window.fsaSettings.get('roster')) || 'auto';
+  let rosterUntil = now() + 8000;
+  function rosterVisible() {
+    const t = now();
+    const show = rosterMode === 'on' || (rosterMode === 'auto' && t < rosterUntil);
+    box.classList.toggle('hidden', !show);
+  }
+  setInterval(rosterVisible, 500);
   function roster(force) {
     const rows = [];
     for (let s = 0; s < SLOTS; s++) {
@@ -433,7 +486,9 @@ Module.fsaCoopInit = function () {
     }
     const key = JSON.stringify(rows) + (now() < hintUntil) + padSeen + rumbleOn + !!testPanel;
     if (key === lastRoster && !force) return;
+    if (key.slice(0, 40) !== lastRoster.slice(0, 40)) rosterUntil = now() + 6000;
     lastRoster = key;
+    rosterVisible();
     box.replaceChildren();
     for (const [s, dev, idle] of rows) {
       const r = document.createElement('div');
@@ -574,10 +629,13 @@ Module.fsaCoopInit = function () {
   // for rooms), or natively (platform/gba_view.cpp): ?coopview=gc|native|0.
   // With ?gba=N's own panel (fsa_gba.js) on, that panel shows the views instead.
   function views() {
-    const vq = q.get('coopview');
-    if (vq === '0' || !Module._fsa_gba_view_info) return;
+    const vq = sq.get('coopview');
+    if (!Module._fsa_gba_view_info) return;
     if (document.getElementById('gbapanel')) return;
-    let vmode = vq === 'native' ? 'native' : 'gc';
+    let vmode = vq === '0' || vq === 'off' ? 'off' : vq === 'native' ? 'native' : 'gc';
+    // Where: 'auto' (beside the picture when the window has room, else in the
+    // corners) or 'corners' (?coopviewpos=, SETTINGS > PLAYERS).
+    let vplace = sq.get('coopviewpos') === 'corners' ? 'corners' : 'auto';
     const info = Module._malloc(4 * 2048), serial = Module._malloc(4);
     const css2 = document.createElement('style');
     css2.textContent = `
@@ -618,7 +676,7 @@ Module.fsaCoopInit = function () {
       const n = list.length;
       // Beside the picture: a column in the wider margin, as large as fits.
       let s = Math.min(2, (side - 16) / 240, (r.height - 8 * n) / n / 160);
-      const beside = s >= 0.6;
+      const beside = s >= 0.6 && vplace !== 'corners';
       if (!beside) s = Math.max(0.45, Math.min(1.2, r.width * 0.3 / 240));
       list.forEach((p, i) => {
         const el = panes[p].el, w = 240 * s, h = 160 * s;
@@ -638,7 +696,7 @@ Module.fsaCoopInit = function () {
       const playing = st & 0xF;
       const multi = (playing & 0xE) !== 0;  // one player: the game shows the room on the TV itself
       const list = [];
-      for (let p = 0; p < 4; p++) if (multi && (playing >> p & 1) && inRoom(p)) list.push(p);
+      if (vmode !== 'off') for (let p = 0; p < 4; p++) if (multi && (playing >> p & 1) && inRoom(p)) list.push(p);
       const want = vmode === 'gc' ? list.reduce((m, p) => m | (1 << p), 0) : 0;
       if (want !== gcMask) { gcMask = want; Module._fsa_gba_gcview(want); }
       for (let p = 0; p < 4; p++) {
@@ -653,7 +711,8 @@ Module.fsaCoopInit = function () {
       if (list.length) layout(list);
     }
     setInterval(draw, 50);
-    window.fsaCoopViews = { mode: (m) => { if (m) vmode = m; return vmode; } };
+    window.fsaCoopViews = { mode: (m) => { if (m === 'gc' || m === 'native' || m === 'off') vmode = m; return vmode; },
+                            place: (p) => { if (p === 'auto' || p === 'corners') vplace = p; return vplace; } };
   }
 
   window.fsaCoop = {
@@ -670,7 +729,29 @@ Module.fsaCoopInit = function () {
     motors: () => ({ motor: motor.slice(), calls: rumbleCalls }),
     padtest,
     colors: COLORS,
+    names: NAMES,
+    net,
+    enabled: () => enabled,
+    canJoin: () => !net && freeSlot() >= 0,
+    // The SETTINGS menu's view of the devices: who drives which player.
+    list: () => [...devs.values()].map((d) => ({ id: d.id, kind: d.kind, name: d.name, slot: d.slot,
+      family: d.lay ? d.lay.info.family : d.kind, lost: !!d.lostAt, follows: d.slot < 0 && (d.id === p1Recent || !p1Recent) })),
+    joinDevice: (id, slot) => { const d = devs.get(id); return d ? join(d, slot) : false; },
+    // Dead zone / face layout, live (the menu stores them).
+    options: (o) => {
+      if (o) {
+        if (o.deadzone !== undefined && o.deadzone >= 0 && o.deadzone <= 0.5) popts.deadzone = Number(o.deadzone);
+        if (o.face) popts.face = o.face === 'gc' ? 'gc' : 'label';
+        for (const d of devs.values()) d.popts = null;
+      }
+      return { deadzone: popts.deadzone, face: popts.face };
+    },
+    remap: () => { loadRemap(); roster(true); },
+    maxPlayers: (n) => { if (n) { maxPlayers = Math.max(1, Math.min(SLOTS, n)); roster(true); } return maxPlayers; },
+    keyMap: (set) => Object.assign({}, keyMaps[set]),
+    roster: (m) => { if (m) { rosterMode = m; rosterUntil = now() + 4000; rosterVisible(); } return rosterMode; },
   };
+  loadRemap();
 
   views();
   if (harness) {
