@@ -1,6 +1,6 @@
 # The picture: widescreen, fill-window and zoom
 
-A `deluxe` feature. On the page, **Picture** (top bar) picks the aspect ratio
+A `deluxe` feature. On the page, **Picture** (now SETTINGS > DISPLAY, docs/SETTINGS.md) picks the aspect ratio
 (4:3, 16:10, 16:9, 21:9, or the window's own), a zoom (0.75x to 2x) and what to
 do at the edge of an area. The default, 4:3 at 1x, is the game as it shipped:
 nothing in this document does anything then.

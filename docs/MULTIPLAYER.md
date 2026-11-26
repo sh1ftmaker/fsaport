@@ -454,7 +454,9 @@ Every connected device is a potential player:
   device).
 - **Drop out.** Hold Back / the set's leave key, press × in the roster, or
   unplug a gamepad for 3 s. The device follows P1 again.
-- **Roster.** Top right: P1-P4 in the Links' colours (green, red, blue, purple)
+- **Roster.** (Its buttons and options are now in SETTINGS > PLAYERS and
+  CONTROLS, docs/SETTINGS.md; the list shows for a few seconds after a change.)
+  Top right: P1-P4 in the Links' colours (green, red, blue, purple)
   with each player's device, × to remove one, + Join while a player is free,
   **Rumble on/off** once a pad is seen, **Pads** (the controller test), and
   "Controller? Press any button on it to connect it" until a pad is seen.

@@ -170,6 +170,11 @@
     // Touch pad size.
     'body.fsm-ts { --stick: calc(min(42vw, 28vh, 210px) * var(--fsm-ts)); --face: calc(min(17vw, 11vh, 78px) * var(--fsm-ts)); }',
     '@media (orientation: landscape) { body.fsm-ts { --stick: calc(min(40vh, 190px) * var(--fsm-ts)); --face: calc(min(19vh, 80px) * var(--fsm-ts)); } }',
+    // Short screens (a phone held sideways): more rows, less chrome.
+    '@media (max-height: 520px) { #fsm .win { padding: 6px 8px; } #fsm .head { margin-bottom: 6px; } #fsm .banner { min-height: 40px; }',
+    '  #fsm .title { font-size: 22px; } #fsm .hbtn { width: 38px; height: 38px; font-size: 18px; } #fsm .panel { padding: 6px; }',
+    '  #fsm .row { min-height: 38px; padding: 4px 10px; } #fsm .desc { min-height: 0; margin-top: 6px; padding: 5px 10px; font-size: .78em; }',
+    '  #fsm .hints { display: none; } }',
     '@media (max-width: 560px) { #fsm .win { padding: 8px; } #fsm .title { font-size: 22px; } #fsm .hbtn { width: 40px; height: 40px; }',
     '  #fsm .row { min-height: 42px; padding: 5px 8px; } #fsm .panel { padding: 7px; } }',
   ].join('\n');

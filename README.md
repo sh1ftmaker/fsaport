@@ -38,7 +38,7 @@ own disc:** choose your *The Legend of Zelda: Four Swords Adventures* (USA,
 the page. It is read in the browser only and never uploaded; the page checks
 its `main.dol` and refuses any other disc. The image is kept in the browser's
 private storage (Origin Private File System), so a reload starts without
-choosing it again; **Forget disc** (top right) deletes it. Where there is not
+choosing it again; **Menu > Disc & saves > Forget the disc** deletes it. Where there is not
 enough storage (some phones) you choose it again after a reload. Memory-card
 saves stay in the browser (IndexedDB).
 
@@ -51,7 +51,11 @@ No special headers are needed (no SharedArrayBuffer).
 Controls: a gamepad (standard mapping), or the keyboard: WASD = stick,
 Space = A, Left Shift = B, E = X, Q = Y, Enter = Start, Z = L, C = R, F = Z,
 arrow keys = C-stick. On touch screens an on-screen controller appears
-(**Pad** toggles it). Local co-op: press Start on another gamepad (or `;`
+(**Menu > Controls** turns it on or off).
+**Menu** (top right, or Escape) is the port's SETTINGS: players, controls and
+remapping, display, audio, saves, accessibility (docs/SETTINGS.md); it is also
+beside the game's main menu and pause menu (Z there opens it), and the game
+pauses while it is open. Local co-op: press Start on another gamepad (or `;`
 for a second keyboard player on the arrow keys, or **+ Join** in the roster)
 to drop in as the next Link, mid-stage; hold Back (Backspace) to drop out
 (docs/MULTIPLAYER.md, "Local co-op"). Online rooms need a relay server (`netplay/relay.mjs`,
@@ -111,6 +115,7 @@ python3 tools/compile_check.py                         # build/obj/*.o + build/c
 | `extern/aurora/` | Aurora (MIT): GX -> WebGPU, PAD, CARD, OS memory. |
 | `tools/` | Build and porting scripts. |
 | `docs/PORTING.md` | Every kind of change made to the sources and why, and what comes next. |
+| `docs/SETTINGS.md` | The port's SETTINGS menu (deluxe): its sections, how it pauses the game, how the pad reaches it from the game's menus. |
 | `docs/DIAGNOSTICS.md` | The diagnostics build (`-DFSA_DIAG=ON`): function coverage and stub hits for the decomp, and its hooks. |
 
 ## Licenses
