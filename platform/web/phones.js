@@ -83,16 +83,29 @@
     };
   }
 
-  function sendView(seat) {
-    if (!seat.ready || seat.busy || !Module.calledRun || !canvas.width) return;
+  // One copy of the frame for all the phones that wait for a picture. Drawing the
+  // game's canvas into each phone's own copied it on this thread every time: 11 to
+  // 17 ms a frame in Chrome on Linux, where it also locked the page up now and then.
+  const waits = (seat) => seat.here && seat.ready && !seat.busy;
+  let copying = false;
+  function sendViews() {
+    if (copying || !Module.calledRun || !canvas.width || !seats.some(waits)) return;
+    copying = true;
+    createImageBitmap(canvas).then((frame) => {
+      for (const seat of seats) if (waits(seat)) sendView(seat, frame);
+      frame.close();
+    }).catch(() => { /* no picture this time */ }).finally(() => { copying = false; });
+  }
+
+  function sendView(seat, frame) {
     const p = Module._fsa_phone_view(seat.port) >> 2, [, x, y, w, h] = HEAP32.subarray(p, p + 5);
-    const W = canvas.width / 1000, H = canvas.height / 1000;
+    const W = frame.width / 1000, H = frame.height / 1000;
     const c = seat.canvas || (seat.canvas = Object.assign(document.createElement('canvas'), { width: VIEW_W, height: VIEW_H }));
     const g = c.getContext('2d');
     // Fit the piece in the screen, whatever its shape.
     const s = Math.min(VIEW_W / (w * W), VIEW_H / (h * H)), dw = w * W * s, dh = h * H * s;
     g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
-    g.drawImage(canvas, x * W, y * H, w * W, h * H, (VIEW_W - dw) / 2, (VIEW_H - dh) / 2, dw, dh);
+    g.drawImage(frame, x * W, y * H, w * W, h * H, (VIEW_W - dw) / 2, (VIEW_H - dh) / 2, dw, dh);
     seat.ready = false; seat.busy = true;
     c.toBlob((blob) => {
       seat.busy = false;
@@ -194,7 +207,7 @@
       const now = performance.now();
       if (now - last < FRAME) return;
       last = now;
-      for (const s of seats) if (s.here) sendView(s);
+      sendViews();
     });
     setInterval(() => { if (ws.readyState === 1) ws.send('p'); }, 2000);
   }).catch(() => {});
