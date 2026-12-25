@@ -27,7 +27,8 @@ before any game code runs (`platform/web/fsa_disc.js`, `platform/dol_data.cpp`).
 | Speed | 60 frames per 60 retraces everywhere tested; <= ~4 ms of CPU per frame |
 | Past the prologue | not yet (a message window does not advance) |
 | Audio | yes: music, sound effects and movie sound through Web Audio (starts on the first key, touch or click); no reverb yet |
-| Saves, GBA views | not yet |
+| Saves | yes: the memory card is kept in the browser (IndexedDB) and survives a reload |
+| GBA views | not yet |
 
 ## Build and run (browser)
 
