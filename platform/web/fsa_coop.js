@@ -13,6 +13,10 @@
 //             (fsa_pads.js; docs/MULTIPLAYER.md "Controllers"): face buttons,
 //             Start, RB / LB = Z, analog triggers = L / R (click at full
 //             press), d-pad, left stick, right stick = C stick.
+//   phones    with tools/serve.py --phones, each phone (phones.js,
+//             docs/PHONE_GBA.md) is a device too. Phone N plays player N: it joins
+//             by itself, also mid-stage, waits while another device plays N, and
+//             leaves when it has been gone for ten seconds. Phone 1 follows P1.
 //   follow    a device nobody has joined drives player 1. One person with any
 //             device plays exactly as before.
 //   join      Start or Guide on a gamepad that is not the one player 1 is
@@ -107,7 +111,7 @@ Module.fsaCoopInit = function () {
   }
 
   // --- Devices ------------------------------------------------------------------
-  // id -> { id, kind: 'kbA'|'kbB'|'touch'|'pad', name, slot (-1 = follows P1),
+  // id -> { id, kind: 'kbA'|'kbB'|'touch'|'pad'|'phone', name, slot (-1 = follows P1),
   //         st: {buttons, sx, sy, cx, cy, tl, tr}, prevStart, startSwallow,
   //         leaveSince, lostAt, last (time of the latest input) }
   const devs = new Map();
@@ -313,6 +317,10 @@ Module.fsaCoopInit = function () {
     }
     for (const d of devs.values()) {
       const st = d.st;
+      if (d.kind === 'phone' && d.port > 0 && d.slot < 0) {
+        if (!net && !menu && !slots[d.port] && d.port < maxPlayers && t - d.tried > 500) { d.tried = t; join(d, d.port); }
+        if (d.slot < 0) { d.swallow = true; continue; }  // waiting: it drives nobody
+      }
       // The join press: Start; on a gamepad also Guide, and A as the press
       // that made the browser show it (?padjoin=). Held, it stays "pressed"
       // until every one of them is up.
@@ -363,6 +371,14 @@ Module.fsaCoopInit = function () {
     }
     rumbleTick(t);
     tick();
+  }
+  // phones.js: phone `port` (0-3) is here with these buttons, or gone.
+  function phone(port, here, st) {
+    const id = 'phone' + (port + 1);
+    let d = devs.get(id);
+    if (!here) { if (d) padGone(d); return; }
+    if (!d) d = Object.assign(device(id, 'phone', 'Phone ' + (port + 1)), { port, tried: -1e9 });
+    d.st = st;
   }
   function padGone(d) {
     if (d.slot > 0) leave(d.slot);
@@ -711,7 +727,8 @@ Module.fsaCoopInit = function () {
       if (list.length) layout(list);
     }
     setInterval(draw, 50);
-    window.fsaCoopViews = { mode: (m) => { if (m === 'gc' || m === 'native' || m === 'off') vmode = m; return vmode; },
+    window.fsaCoopViews = { canvas: (p) => (panes[p].shown ? panes[p].ctx.canvas : null),  // the player's room, while in one
+                            mode: (m) => { if (m === 'gc' || m === 'native' || m === 'off') vmode = m; return vmode; },
                             place: (p) => { if (p === 'auto' || p === 'corners') vplace = p; return vplace; } };
   }
 
@@ -736,6 +753,8 @@ Module.fsaCoopInit = function () {
     // The SETTINGS menu's view of the devices: who drives which player.
     list: () => [...devs.values()].map((d) => ({ id: d.id, kind: d.kind, name: d.name, slot: d.slot,
       family: d.lay ? d.lay.info.family : d.kind, lost: !!d.lostAt, follows: d.slot < 0 && (d.id === p1Recent || !p1Recent) })),
+    phone,
+    phonePlays: (port) => port === 0 || slots[port] === 'phone' + (port + 1),
     joinDevice: (id, slot) => { const d = devs.get(id); return d ? join(d, slot) : false; },
     // Dead zone / face layout, live (the menu stores them).
     options: (o) => {

@@ -179,6 +179,26 @@ int fsa_view_render_box(const FsaViewBox* sim, const FsaViewBox* bounds, const F
   return 1;
 }
 
+// The page (phones.js): where the game's own 4:3 view lies in the picture, as
+// x, y, width, height in thousandths of the canvas (outside 0..1000 when zoomed).
+EMSCRIPTEN_KEEPALIVE const int* fsa_view_game_rect() {
+  static int r[4];
+  const auto put = [](float x, float y, float w, float h) {
+    r[0] = (int)std::lround(x * 1000), r[1] = (int)std::lround(y * 1000);
+    r[2] = (int)std::lround(w * 1000), r[3] = (int)std::lround(h * 1000);
+  };
+  // The page asks after the frame, when the next one may have begun.
+  if (g_active && g_lastWidenFrame != ~0u && g_framesBegun - g_lastWidenFrame <= 3) {
+    const float w = width(g_lastRender), h = height(g_lastRender);
+    put((g_lastSim.x0 - g_lastRender.x0) / w, (g_lastSim.y0 - g_lastRender.y0) / h, width(g_lastSim) / w,
+        height(g_lastSim) / h);
+  } else {  // menus and the like: the 4:3 box in the middle
+    const float w = std::min(1.0f, kHeight * kNativeAspect / (float)g_width);
+    put(0.5f * (1.0f - w), 0.0f, w, 1.0f);
+  }
+  return r;
+}
+
 int fsa_view_last_boxes(FsaViewBox* sim, FsaViewBox* render) {
   if (!g_active || g_lastWidenFrame != g_framesBegun)
     return 0;

@@ -34,7 +34,7 @@ ninja -C "$BUILD" fsa
 rm -rf "$SITE"
 mkdir -p "$SITE"
 for f in fsa.js fsa.wasm fsa.netregions.json; do cp "$BUILD/$f" "$SITE/"; done
-for f in touch.js view.js settings.js gputrace.js disc_store.js; do cp "$ROOT/platform/web/$f" "$SITE/"; done
+for f in touch.js view.js settings.js phones.js gputrace.js disc_store.js; do cp "$ROOT/platform/web/$f" "$SITE/"; done
 sed 's|<meta name="fsa-hosting" content="server">|<meta name="fsa-hosting" content="static">|' \
   "$ROOT/platform/web/index.html" > "$SITE/index.html"
 grep -q '<meta name="fsa-hosting" content="static">' "$SITE/index.html" || { echo "index.html: no fsa-hosting meta" >&2; exit 1; }
@@ -90,7 +90,7 @@ DEPS="$BUILD/_deps"
 
 # Nothing but what the page needs.
 extra=$(cd "$SITE" && find . -type f ! -name index.html ! -name fsa.js ! -name fsa.wasm ! -name fsa.netregions.json \
-  ! -name touch.js ! -name view.js ! -name settings.js ! -name gputrace.js ! -name disc_store.js ! -name .nojekyll ! -name README.md \
+  ! -name touch.js ! -name view.js ! -name settings.js ! -name phones.js ! -name gputrace.js ! -name disc_store.js ! -name .nojekyll ! -name README.md \
   ! -name THIRD_PARTY_LICENSES.txt)
 [ -z "$extra" ] || { echo "unexpected files in the site: $extra" >&2; exit 1; }
 
@@ -104,7 +104,7 @@ if [ -n "${FSA_CHECK_DOL:-}" ]; then
   # attribution), after checking the site's copy is the same file.
   cmp -s "$BUILD/fsa.wasm" "$SITE/fsa.wasm"
   python3 "$ROOT/tools/check_no_game_data.py" "$FSA_CHECK_DOL" "$BUILD/fsa.wasm" "$SITE/fsa.js" \
-    "$SITE/index.html" "$SITE/touch.js" "$SITE/view.js" "$SITE/settings.js" "$SITE/gputrace.js" "$SITE/disc_store.js" "$SITE/fsa.netregions.json"
+    "$SITE/index.html" "$SITE/touch.js" "$SITE/view.js" "$SITE/settings.js" "$SITE/phones.js" "$SITE/gputrace.js" "$SITE/disc_store.js" "$SITE/fsa.netregions.json"
 fi
 echo "site: $SITE"
 ls -la "$SITE"
