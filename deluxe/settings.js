@@ -70,7 +70,7 @@
     ':root { --fsm-ink: #2b1a07; --fsm-paper: #dcb84c; --fsm-paper2: #e8cb66; --fsm-frame: #c06a26; --fsm-frame2: #8a4614;',
     '  --fsm-field: #5f5527; --fsm-lit: #f8efd2; --fsm-green: #6fb12d; --fsm-green2: #3c7a19; --fsm-gold: #ffe04a; --fsm-u: 1px; }',
     // The page's own buttons move into the menu: only the menu button stays.
-    'body.fsm-on #bar > button:not(#fsm-btn) { display: none !important; }',
+    'body.fsm-on #bar > button:not(#fsm-btn):not(#phones) { display: none !important; }',
     '#fsm-btn { display: flex; align-items: center; gap: 6px; }',
     '#fsm-btn svg { width: 15px; height: 15px; }',
     '#fsm { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;',
