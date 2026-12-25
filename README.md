@@ -23,16 +23,18 @@ before any game code runs (`platform/web/fsa_disc.js`, `platform/dol_data.cpp`).
 | Boots in Chrome over WebGPU | yes: threads, disc, archives, audio init, the Nintendo boot logo drawn by the game's own code |
 | Title screen | yes, rendered by the game's own code (J2D, J3D, particles) |
 | Menus and the new-quest opening | yes: mode/file/player select and the prologue narration |
-| Input | keyboard (Enter = Start, Space = A, Shift = B, WASD = stick), gamepads, and an on-screen touch controller on phones and tablets |
+| Input | keyboard (Enter = Start, Space = A, Shift = B, WASD = stick, C = R to lift, Z = L or Q = Y to gather the Links, E = X, arrows = C-stick for formations), gamepads, and an on-screen touch controller on phones and tablets |
 | Speed | 60 frames per 60 retraces everywhere tested; <= ~4 ms of CPU per frame |
 | Past the prologue | not yet (a message window does not advance) |
 | Audio | yes: music, sound effects and movie sound through Web Audio (starts on the first key, touch or click); no reverb yet |
-| Saves | not yet |
+| Saves | yes: the memory card is kept in the browser (IndexedDB) and survives a reload |
 | GBA link (branch `deluxe`) | native GBAs in ports 1-4 (`?gba=N`): the game accepts 2-4 players and plays them; GBA screens are a debug view so far (docs/MULTIPLAYER.md) |
 
 ## Play in the browser (GitHub Pages)
 
-https://sh1ftmaker.github.io/fsaport/ runs the `deluxe` build. **Bring your
+https://sh1ftmaker.github.io/fsaport/deluxe/ runs the newest `deluxe` build
+(https://sh1ftmaker.github.io/fsaport/ is an earlier one; both share the disc,
+saves and settings kept in the browser). **Bring your
 own disc:** choose your *The Legend of Zelda: Four Swords Adventures* (USA,
 `G4SE01`) disc image (`.iso` / `.gcm`, 1.4 GB) with the button or drop it on
 the page. It is read in the browser only and never uploaded; the page checks
@@ -65,7 +67,8 @@ with `?relay=wss://your-relay/`.
 To build the site: `tools/build_pages.sh build/site` (a plain release build;
 `FSA_CHECK_DOL=path/to/main.dol` also runs `tools/check_no_game_data.py`), then
 `tools/publish_pages.sh build/site` commits it to the `gh-pages` branch (in a
-worktree at `build/gh-pages`; it does not push).
+worktree at `build/gh-pages`; it does not push). `FSA_PAGES_PATH=deluxe` in
+front of it puts the site in `/deluxe/` and leaves the rest alone.
 
 ## Build and run (browser)
 
