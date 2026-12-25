@@ -1,0 +1,131 @@
+{
+"version": 1,
+"bytes": 3126258,
+"ranges": [
+[
+551288,
+551296
+],
+[
+553936,
+553944
+],
+[
+553976,
+559736
+],
+[
+560064,
+568828
+],
+[
+568832,
+569360
+],
+[
+569504,
+580210
+],
+[
+581344,
+581584
+],
+[
+581588,
+581648
+],
+[
+610560,
+715416
+],
+[
+742760,
+742804
+],
+[
+742832,
+743588
+],
+[
+743632,
+769120
+],
+[
+769132,
+1059296
+],
+[
+1059320,
+1060520
+],
+[
+3126368,
+4176100
+],
+[
+4176192,
+4261664
+],
+[
+4261712,
+4287192
+],
+[
+4287200,
+4297380
+],
+[
+4298048,
+4367122
+],
+[
+4367964,
+5778916
+],
+[
+5778964,
+5778988
+],
+[
+5778992,
+5788116
+],
+[
+5812736,
+5830160
+],
+[
+5967008,
+5967064
+],
+[
+6229216,
+6229217
+],
+[
+6230132,
+6230289
+]
+],
+"objects": {
+"libaurora_gx.a(GXTexture.cpp.o)": 8,
+"libfsa_platform.a(os_misc.cpp.o)": 733,
+"libaurora_os.a(AR.cpp.o)": 25,
+"libfsa_platform.a(hw_stubs.cpp.o)": 848,
+"libfsa_units_0.a": 90590,
+"libfsa_platform.a(audio_dsp.cpp.o)": 265381,
+"libfsa_platform.a(audio.cpp.o)": 74,
+"libfsa_platform.a(gba_link.cpp.o)": 1049708,
+"libfsa_units_2.a": 1607513,
+"libaurora_os.a(OSAlloc.cpp.o)": 20,
+"libfsa_units_3.a": 104800,
+"libaurora_os.a(OSMemory.cpp.o)": 12,
+"libaurora_os.a(OSTime.cpp.o)": 28,
+"libaurora_os.a(OSArena.cpp.o)": 8,
+"libaurora_si.a(si.cpp.o)": 4,
+"libfsa_platform.a(dvd.cpp.o)": 4964,
+"libfsa_platform.a(vi.cpp.o)": 28,
+"libfsa_platform.a(harness.cpp.o)": 52,
+"libaurora_os.a(OSInit.cpp.o)": 1
+}
+}
