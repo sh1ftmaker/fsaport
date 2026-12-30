@@ -50,10 +50,40 @@ changes since then, not its matching work:
    with the port's, not pulled. Layout changes of structs that the platform
    layer overlays by offset (`JASDsp::TChannel` in `platform/audio_dsp.cpp`)
    need the platform side changed with them.
-4. Check with the decomp's harness scripts (`castle`, `stage_1_0`; docs/HARNESS.md)
-   against a run of the previous build and against the decomp's Dolphin runs
-   (`harness_compare.py --anchor scene --ftol 1e-5`); then write the new
-   commit into `DECOMP_SYNC`.
+4. `python3 tools/behaviour_diff.py port decomp:matching` runs every game
+   function of both trees on the same random states and lists the ones that do
+   something different (calls, memory, result); see below. Use it before
+   reading, to rank the files, and after editing, with `port:<old commit> port`,
+   to see that only the intended functions changed.
+5. Check with the decomp's harness scripts (all of `harness_scripts/`, at least
+   `castle` and `stage_1_0`; docs/HARNESS.md) against a run of the previous
+   build and against the decomp's Dolphin runs (`harness_compare.py --anchor
+   scene --ftol 1e-5`); then write the new commit into `DECOMP_SYNC`. The
+   harness covers the start of each world only; most enemies and later rooms
+   are covered by step 4 alone.
+
+### Comparing behaviour function by function
+
+`tools/behaviour_diff.py A B` (a tree is `port`, `port:COMMIT` or
+`decomp:COMMIT`; needs emsdk, node and the player's `main.dol`; 1 to 2 minutes
+for the whole game) builds each unit so that every call that leaves a function
+is an import and every memory access is hooked, then runs each function in both
+trees on the same seeded memory, arguments and call results. It names functions
+by address, so renames don't matter. Decomp trees get the port's mechanical
+fixes and `tools/behaviour/decomp_fixups.py`, in `build/` only.
+
+What it does not tell:
+
+- "same" means no difference in the states tried. A path that needs one exact
+  value (a state number behind several conditions) may never run: raise
+  `--seeds` with `--unit`, and read the diff all the same.
+- "diff" is a place to read, not a bug. Known artefacts: a table read out of
+  range, a helper that is a function in one tree and an inline in the other, a
+  string or tag the port spells differently, uninitialised locals, and code the
+  port changed on purpose (THP decoding, `BE<T>` file data).
+- Before pulling a difference, check which side is right against the original:
+  the decomp's function must match byte for byte, or its branches and calls
+  must agree with the disassembly.
 
 ## Toolchain and flags
 
@@ -339,13 +369,11 @@ Worth checking for in any code that misbehaves:
   WASD = stick).
 - Speed (release build): 60 frames per 60 retraces throughout; game logic
   <= 1.4 ms and Aurora <= 2.4 ms per frame, including the 1,750-draw prologue.
-- Blocker: after the prologue the narration opens message 0x231 (window 0
-  reaches state 8) but `stepMessageWindow_803865B8` never finishes it, so the
-  demo holds at tick 281 on a dark screen (the shadow-circle mask at 0 is
-  expected there; the window itself is not visible).
-- Next: that message window; saves (Aurora's card in MEMFS is
-  lost on reload; the game offers "continue without saving"); GBA views; THP
-  movies (title attract and menu previews are black).
+- Plays on from there: the castle and the stages load and run. The harness
+  scripts (docs/HARNESS.md) drive the castle and the start of ten levels, and
+  the results are compared with the original in Dolphin; `DECOMP_SYNC` has the
+  figures of the last sync. No playthrough from start to end is recorded yet.
+- Saves are kept in the browser (IndexedDB) and survive a reload.
 - Debugging: `FSA_TRACE=ON` enables `[trace]`/`[heap]`/`[blo]` reports;
   `tools/web_cycle.sh NAME SECONDS EVERY KEYS EVALS` rebuilds and runs once in
   a private Chromium over CDP, pressing keys and evaluating JS at given times;

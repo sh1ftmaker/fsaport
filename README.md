@@ -6,6 +6,11 @@ later native desktop), built from the
 fork in the way katam-port is: the decompiled sources live here and are changed
 freely for the port, and the GameCube's hardware is replaced, not emulated.
 
+**Play it in your browser: https://sh1ftmaker.github.io/fsaport/deluxe/**
+(Chrome or Edge 137+; bring your own USA disc image, which is read in the
+browser and never uploaded). The site runs the `deluxe` branch: this port plus
+multiplayer and a settings menu.
+
 **This repository and its builds contain no game data.** You supply your own
 disc. The game data with no source form (two fonts, a message file, a DSP
 microcode fragment, and the tables listed in `tools/globals_layout.json`) is
@@ -25,7 +30,7 @@ before any game code runs (`platform/web/fsa_disc.js`, `platform/dol_data.cpp`).
 | Menus and the new-quest opening | yes: mode/file/player select and the prologue narration |
 | Input | keyboard (Enter = Start, Space = A, Shift = B, WASD = stick, C = R to lift, Z = L or Q = Y to gather the Links, E = X, arrows = C-stick for formations), gamepads, an on-screen touch controller on phones and tablets, and phones as controllers for up to four players (`--phones`, below) |
 | Speed | 60 frames per 60 retraces everywhere tested; <= ~4 ms of CPU per frame |
-| Past the prologue | not yet (a message window does not advance) |
+| Past the prologue | yes: Hyrule Castle and the stages load and play; scripted runs through the castle and the start of a level in each of worlds 1 to 7 are compared with the original in Dolphin ([docs/HARNESS.md](docs/HARNESS.md)); no playthrough from start to end is recorded yet |
 | Audio | yes: music, sound effects and movie sound through Web Audio (starts on the first key, touch or click); no reverb yet |
 | Saves | yes: the memory card is kept in the browser (IndexedDB) and survives a reload |
 | GBA link (branch `deluxe`) | native GBAs in ports 1-4 (`?gba=N`): the game accepts 2-4 players and plays them; GBA screens are a debug view so far (docs/MULTIPLAYER.md) |

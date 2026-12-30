@@ -678,7 +678,7 @@ void BigMoldorm_8049F6C8::update() {
             mPos.z = 0.0f;
             mVel_0x3c.z = 0.0f;
             if (fn_80149AEC() == true) {
-                break;
+                return;
             }
         } else {
             mVel_0x3c.z -= 1.0f;
@@ -856,6 +856,9 @@ void BigMoldorm_8049F6C8::draw() {
         mPos.x = field_0x2c0[i + 1].x;
         mPos.y = field_0x2c0[i + 1].y;
         mPos.z = field_0x2c0[i + 1].z;
+        mtx[0][3] = 0.0f;
+        mtx[1][3] = 0.0f;
+        mtx[2][3] = 0.0f;
         f32 scale = 1.0f - 0.08f * i;
         setRotScaleMtx(mtx, JGeometry::TVec3f(0.0f, field_0x2ac[i + 1] / -10430.219f, 0.0f), scale);
         params.mMtx = mtx;
@@ -863,6 +866,9 @@ void BigMoldorm_8049F6C8::draw() {
     }
     mPos.set(saved);
     params.field_0x1d = 7;
+    mtx[0][3] = 0.0f;
+    mtx[1][3] = 0.0f;
+    mtx[2][3] = 0.0f;
     setRotScaleMtx(mtx, JGeometry::TVec3f(0.0f, field_0x284 / -10430.219f, 0.0f), 1.0f);
     params.mMtx = mtx;
     drawSpriteRes_801EFD34(getBossArchiveResource_804032E8('DEGT', lbl_8049F698[lbl_80539F60[field_0x258]]), &params, -1, 0.0f, 0.0f, 0.0f);

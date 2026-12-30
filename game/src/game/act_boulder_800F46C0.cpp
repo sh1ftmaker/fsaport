@@ -210,7 +210,7 @@ void Boulder_8049C4C0::fn_800F555C() {
     if (field_0x240 == 0) {
         fn_80239914(&box, mLayer_0x4, mSerial);
         s32 pushers = fn_80239108(mSerial);
-        s32 dir;
+        s32 dir = -1;
         if (pushers >= 2) {
             dir = fn_80238BC4(mSerial);
             if (dir >= 0 && dir < 4) {

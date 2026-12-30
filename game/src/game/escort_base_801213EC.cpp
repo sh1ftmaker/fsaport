@@ -382,8 +382,8 @@ void EscortBase_8049E0C8::vfunc_0x9C(s32 player, f32 arg2, f32 arg3, f32 arg4, f
         if (index >= 0x30) {
             index = 0x30;
         }
-        if (fn_8023EA28(player) && getTileCollisionCodeAlt_802265FC(&mPos, 0)) {
-            if (isPlayerHidden(player)) {
+        if (fn_8023EA28(player)) {
+            if (!getTileCollisionCodeAlt_802265FC(&mPos, 0) || isPlayerHidden(player)) {
                 mPos = *fn_8023E4E4(player, index);
             } else {
                 mPos.x = fn_8023E4E4(player, index)->x;

@@ -486,54 +486,53 @@ void ShootingGallery_804A2B18::fn_8019EE74() {
         field_0xb0 = 3;
         if (mTimers[2] == 1) {
             mAlive = false;
-        } else if (mTimers[2] == 0) {
-            if (fn_801A6108(mSerial, &box, &p)) {
-                field_0xb0 = 7;
-                field_0x248 = fn_8023AE34(&box, mLayer_0x4, &p);
-                if (field_0x268 == 1) {
-                    lbl_8053AED0->fn_8043D874(field_0x248, 300, 0);
-                    for (int i = 0; i < 20; i++) {
-                        JGeometry::TVec3f spawnPos;
-                        spawnPos.x = mPos.x;
-                        spawnPos.y = mPos.y;
-                        spawnPos.z = mPos.z;
-                        spawnPos.x += 8.0f - 16.0f * gGameRoot_8053AAF8->mRandom.get_ufloat_1();
-                        spawnPos.y += 8.0f - 16.0f * gGameRoot_8053AAF8->mRandom.get_ufloat_1();
-                        getActorManager_801F856C()->spawnActor_801F9484('SYKY', mLayer_0x4, &spawnPos, 4, -1, -1);
+        } else {
+            if (mTimers[2] == 0) {
+                if (fn_801A6108(mSerial, &box, &p)) {
+                    field_0xb0 = 7;
+                    field_0x248 = fn_8023AE34(&box, mLayer_0x4, &p);
+                    if (field_0x268 == 1) {
+                        lbl_8053AED0->fn_8043D874(field_0x248, 300, 0);
+                        for (int i = 0; i < 20; i++) {
+                            JGeometry::TVec3f spawnPos;
+                            spawnPos.x = mPos.x;
+                            spawnPos.y = mPos.y;
+                            spawnPos.z = mPos.z;
+                            spawnPos.x += 8.0f - 16.0f * gGameRoot_8053AAF8->mRandom.get_ufloat_1();
+                            spawnPos.y += 8.0f - 16.0f * gGameRoot_8053AAF8->mRandom.get_ufloat_1();
+                            getActorManager_801F856C()->spawnActor_801F9484('SYKY', mLayer_0x4, &spawnPos, 4, -1, -1);
+                        }
+                    } else {
+                        lbl_8053AED0->fn_8043D874(field_0x248, 20, 0);
+                    }
+                    mTimers[2] = 2;
+                    playSe_801F0D20(4);
+                    return;
+                }
+            }
+            if (field_0x268 == 1 && mTimers[1] != 0) {
+                if (mTimers[1] == 1) {
+                    if (gGameRoot_8053AAF8->mRandom.get_ufloat_1() < 0.8f) {
+                        mDir_0x98 ^= 1;
+                        field_0x2a0 = 0.7f;
+                        if (mDir_0x98 != 0) {
+                            field_0x2a0 = -0.7f;
+                        }
+                    }
+                }
+            } else {
+                if (mDir_0x98 == 0) {
+                    if (mPos.x > 360.0f) {
+                        mAlive = false;
                     }
                 } else {
-                    lbl_8053AED0->fn_8043D874(field_0x248, 20, 0);
+                    if (mPos.x < 150.0f) {
+                        mAlive = false;
+                    }
                 }
-                mTimers[2] = 2;
-                playSe_801F0D20(4);
-                return;
             }
         }
         break;
-    }
-
-    if (field_0x268 == 1) {
-        if (mTimers[1] != 0) {
-            if (mTimers[1] == 1) {
-                if (gGameRoot_8053AAF8->mRandom.get_ufloat_1() < 0.8f) {
-                    mDir_0x98 ^= 1;
-                    field_0x2a0 = 0.7f;
-                    if (mDir_0x98 != 0) {
-                        field_0x2a0 = -0.7f;
-                    }
-                }
-            }
-        }
-    } else {
-        if (mDir_0x98 == 0) {
-            if (mPos.x > 360.0f) {
-                mAlive = false;
-            }
-        } else {
-            if (mPos.x < 150.0f) {
-                mAlive = false;
-            }
-        }
     }
 
     if (mTimers[0] == 0) {
