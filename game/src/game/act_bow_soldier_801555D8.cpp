@@ -682,7 +682,7 @@ void BowSoldier_804A00C8::update() {
                 field_0x240 = (s32)((f32)(field_0x27c & 7) * randFloat_80154744()) + 30;
                 mState = 0;
             } else if (mSpawnParam_0x90 != 3) {
-                field_0x238 = 0;
+                field_0x238 = 8;
                 field_0x244 = 10;
                 field_0x240 = (s32)(70.0f * ((f32)(field_0x27c & 7) * randFloat_80154744())) + 70;
                 mState = 4;

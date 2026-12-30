@@ -101,9 +101,9 @@ void Cloud_8049CBE0::update() {
                     mRail.setIndex(field_0x364);
                 }
             }
+            field_0x360 = 0;
+            field_0x370 = 1;
         }
-        field_0x360 = 0;
-        field_0x370 = 1;
         break;
     case 1:
         if (field_0x354 > 0) {

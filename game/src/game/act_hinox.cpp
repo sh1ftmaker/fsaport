@@ -229,9 +229,9 @@ void Hinox_8049F9B4::update() {
                     field_0x248 = 4;
                     field_0x234 = 8;
                 }
+                field_0x24c = 0;
+                mState = 1;
             }
-            field_0x24c = 0;
-            mState = 1;
         } else if (mState == 1) {
             if (field_0x258 == 0) {
                 field_0x258 = 1;

@@ -1022,6 +1022,8 @@ void PrincessZeldaGanonBattle_804A2944::fn_80198828() {
         mTimers[1] = 0;
         mTimers[2] = 0;
         mTimers[3] = 0;
+        mTimers[0] = 0;
+        field_0x244 = 0;
         mDir_0x98 = 2;
         field_0x274.y = 1.0f;
         mState = 0x1D;

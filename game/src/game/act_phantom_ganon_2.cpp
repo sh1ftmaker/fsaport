@@ -325,7 +325,7 @@ void PhantomGanon2_804A1A98::init() {
         mMapBox_0x80.i.y = -2.0f;
         mMapBox_0x80.f.x = 2.0f;
         mMapBox_0x80.f.y = 2.0f;
-        mParamAtcn_0x118 = 0;
+        mParamAtcn_0x118 = 2;
         field_0x230 = 30;
         break;
     }

@@ -1010,7 +1010,7 @@ void MovingHouse_804A7AE0::update() {
                     field_0x230 = 3;
                     startSound_801F0E34(0x3000F, 0);
                     mVel_0x3c.set(0.0f, 0.0f, 0.0f);
-                    mVel_0x3c.z = gGameRoot_8053AAF8->mRandom.get_ufloat_1() + 4.0f;
+                    mVel_0x3c.z = 4.0f + (1.0f - 2.0f * gGameRoot_8053AAF8->mRandom.get_ufloat_1());
                     for (s32 i = 0; i < 4; i++) {
                         s32 v = (mSpawnParam_0x90 >> 7) & 0x1F;
                         s32 layer = v == 0 ? 0 : v + 7;

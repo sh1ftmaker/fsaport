@@ -491,9 +491,9 @@ bool UnknownENDM_804AA0FC::fn_802E9884(JGeometry::TVec3f pos) {
             break;
         }
         }
-    }
-    if (field_0x297 == 0) {
-        getGameView_802D6A9C()->fn_802D9CB0();
+        if (field_0x297 == 0) {
+            getGameView_802D6A9C()->fn_802D9CB0();
+        }
     }
     return false;
 }

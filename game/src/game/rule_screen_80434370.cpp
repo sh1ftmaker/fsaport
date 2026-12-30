@@ -396,14 +396,14 @@ void RuleScreen_804B16A8::fn_80434724() {
 
     switch (field_0x5a) {
     case 0:
-        ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(100, 20, 0, 255), JUtility::TColor(100, 20, 0, 0));
-        ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-        ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-        ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
+        ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(100, 20, 0, 0), JUtility::TColor(100, 20, 0, 255));
+        ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+        ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+        ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
         mScreen->search(FSA_TAG64("Prba01"))->setAlpha(0x78);
         mScreen->search(FSA_TAG64("Prba02"))->setAlpha(0x78);
         mScreen->search(FSA_TAG64("Prba03"))->setAlpha(0x46);
@@ -412,24 +412,24 @@ void RuleScreen_804B16A8::fn_80434724() {
         field_0x3c = mScreen->search('Tq01')->getBounds()->i.y - mScreen->search('Tq02')->getBounds()->i.y;
         field_0x44 = mScreen->search('Ta01')->getBounds()->i.y - mScreen->search('Ta02')->getBounds()->i.y;
         if (field_0x6c == 1) {
-            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
+            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
             mScreen->search(FSA_TAG64("Prba05"))->setAlpha(0x46);
             mScreen->search(FSA_TAG64("Prba06"))->setAlpha(0x46);
         }
         break;
 
     case 1:
-        ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(100, 20, 0, 255), JUtility::TColor(100, 20, 0, 0));
-        ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-        ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-        ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
+        ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(100, 20, 0, 0), JUtility::TColor(100, 20, 0, 255));
+        ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+        ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+        ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+        ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
         mScreen->search(FSA_TAG64("Prba03"))->setAlpha(0x78);
         mScreen->search(FSA_TAG64("Prba04"))->setAlpha(0x78);
         mScreen->search(FSA_TAG64("Prba01"))->setAlpha(0x46);
@@ -438,10 +438,10 @@ void RuleScreen_804B16A8::fn_80434724() {
         field_0x3c = 0.0f;
         field_0x44 = 0.0f;
         if (field_0x6c == 1) {
-            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
+            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
             mScreen->search(FSA_TAG64("Prba05"))->setAlpha(0x46);
             mScreen->search(FSA_TAG64("Prba06"))->setAlpha(0x46);
         }
@@ -449,18 +449,18 @@ void RuleScreen_804B16A8::fn_80434724() {
 
     default:
         if (field_0x6c == 1) {
-            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(100, 20, 0, 255), JUtility::TColor(100, 20, 0, 0));
-            ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 255), JUtility::TColor(60, 60, 60, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(255, 255, 120, 255), JUtility::TColor(255, 255, 120, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
-            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(0, 0, 0, 255), JUtility::TColor(0, 0, 0, 0));
+            ((J2DTextBox*)mScreen->search('Ta03'))->setBlackWhite(JUtility::TColor(100, 20, 0, 0), JUtility::TColor(100, 20, 0, 255));
+            ((J2DTextBox*)mScreen->search('Ta02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DTextBox*)mScreen->search('Ta01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DTextBox*)mScreen->search('Tq03'))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DTextBox*)mScreen->search('Tq02'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DTextBox*)mScreen->search('Tq01'))->setBlackWhite(JUtility::TColor(60, 60, 60, 0), JUtility::TColor(60, 60, 60, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba05")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba06")))->setBlackWhite(JUtility::TColor(255, 255, 120, 0), JUtility::TColor(255, 255, 120, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba03")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba04")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba01")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
+            ((J2DPicture*)mScreen->search(FSA_TAG64("Prba02")))->setBlackWhite(JUtility::TColor(0, 0, 0, 0), JUtility::TColor(0, 0, 0, 255));
             mScreen->search(FSA_TAG64("Prba05"))->setAlpha(0x78);
             mScreen->search(FSA_TAG64("Prba06"))->setAlpha(0x78);
             mScreen->search(FSA_TAG64("Prba03"))->setAlpha(0x46);
@@ -468,8 +468,8 @@ void RuleScreen_804B16A8::fn_80434724() {
             mScreen->search(FSA_TAG64("Prba01"))->setAlpha(0x46);
             mScreen->search(FSA_TAG64("Prba02"))->setAlpha(0x46);
             field_0x40 = (mScreen->search('Ta03')->getWidth() - field_0x50 * scale) * 0.5f;
-            field_0x3c = mScreen->search('Tq02')->getBounds()->i.y - mScreen->search('Tq03')->getBounds()->i.y;
-            field_0x44 = mScreen->search('Ta02')->getBounds()->i.y - mScreen->search('Ta03')->getBounds()->i.y;
+            field_0x3c = mScreen->search('Tq03')->getBounds()->i.y - mScreen->search('Tq02')->getBounds()->i.y;
+            field_0x44 = mScreen->search('Ta03')->getBounds()->i.y - mScreen->search('Ta02')->getBounds()->i.y;
         }
         break;
     }
