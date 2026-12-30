@@ -6,6 +6,11 @@ later native desktop), built from the
 fork in the way katam-port is: the decompiled sources live here and are changed
 freely for the port, and the GameCube's hardware is replaced, not emulated.
 
+**Play it in your browser: https://sh1ftmaker.github.io/fsaport/deluxe/**
+(Chrome or Edge 137+; bring your own USA disc image, which is read in the
+browser and never uploaded). The site runs the `deluxe` branch: this port plus
+multiplayer and a settings menu.
+
 **This repository and its builds contain no game data.** You supply your own
 disc. The game data with no source form (two fonts, a message file, a DSP
 microcode fragment, and the tables listed in `tools/globals_layout.json`) is
