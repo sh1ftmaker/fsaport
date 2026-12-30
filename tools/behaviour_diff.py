@@ -95,13 +95,18 @@ def prepare(spec, decomp, out):
                      for f in glob.glob(os.path.join(base, d, '**', e), recursive=True)]
             subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'fix_tag64.py'), *files], check=True,
                            stdout=subprocess.DEVNULL)
-            for f, old, new in FIXUPS:
+            # all of a file's replacements or none: half of a pair would not compile
+            for f in dict.fromkeys(x[0] for x in FIXUPS):
                 path = os.path.join(base, f)
                 src = open(path, errors='surrogateescape').read() if os.path.exists(path) else ''
-                if old in src:
-                    open(path, 'w', errors='surrogateescape').write(src.replace(old, new))
-                else:
-                    print(f'tools/behaviour/decomp_fixups.py: {f} no longer has {old.strip()[:60]!r}')
+                pairs = [x[1:] for x in FIXUPS if x[0] == f]
+                gone = [old for old, _ in pairs if old not in src]
+                if gone:
+                    print(f'tools/behaviour/decomp_fixups.py: {f} no longer has {gone[0].strip()[:60]!r}')
+                    continue
+                for old, new in pairs:
+                    src = src.replace(old, new)
+                open(path, 'w', errors='surrogateescape').write(src)
             with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
                 list(ex.map(lambda u: split_bypassed(base, *u), build_units.units(base, '')))
         open(os.path.join(base, 'ready'), 'w').close()
