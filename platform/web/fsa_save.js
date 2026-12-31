@@ -1,15 +1,17 @@
 // Memory card persistence: Aurora keeps the cards under /save/GC/ (see
 // extern/aurora/lib/card/DolphinCardPath.cpp). /save is mounted as IDBFS,
 // filled from IndexedDB before main() and written back every few seconds and
-// when the page is hidden, so saves survive a reload. ?nosave=1 starts with
-// an empty card that is not written back.
+// when the page is hidden, so saves survive a reload. ?nosave=1 and online
+// rooms (?room=CODE: every browser needs the same card) start with an empty
+// card that is not written back.
 Module.fsaSaveInit = function () {
   var log = function (s) { (window.fsaLog || console.log)('[save] ' + s); };
-  var off = /[?&]nosave=1/.test(location.search);
+  var q = new URLSearchParams(location.search);
+  var off = q.get('nosave') === '1' || !!q.get('room');
   try { FS.mkdir('/save'); } catch (e) { /* exists */ }
   if (off || typeof IDBFS === 'undefined') {
     try { FS.mkdir('/save/GC'); } catch (e) { /* exists */ }
-    log(off ? 'nosave: card kept in memory only' : 'no IDBFS: card kept in memory only');
+    log(off ? 'nosave or a room: card kept in memory only' : 'no IDBFS: card kept in memory only');
     return Promise.resolve();
   }
   FS.mount(IDBFS, {}, '/save');

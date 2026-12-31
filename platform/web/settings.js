@@ -556,7 +556,7 @@
       rows[rows.length - 1].dim = !(window.fsaDiscStore && window.fsaDiscStore.supported);
       rows.push(head('Memory card'));
       var files = rt('fsaSaveFiles') ? Module.fsaSaveFiles() : [];
-      if (q.get('nosave') === '1') rows.push(info('Saves', 'not kept', 'This visit (?nosave=1) starts with an empty card and keeps nothing.'));
+      if (q.get('nosave') === '1' || q.get('room')) rows.push(info('Saves', 'not kept', 'An online room (or ?nosave=1) starts with an empty card and keeps nothing.'));
       if (!files.length) rows.push(info('Card', running() ? 'empty' : 'not loaded yet', 'The game\'s memory card files, kept in this browser.'));
       files.forEach(function (f) {
         rows.push(info(f.path.replace(/^\/save\//, ''), Math.round(f.size / 1024) + ' KB · ' + new Date(f.mtime).toLocaleString(),

@@ -106,7 +106,7 @@ first evicts any cache entry left from the abandoned future (in FIFO order, like
   block length from the previous due time), not by the page's audio clock, so
   the audio thread wakes at the same reads in every browser and in a re-run.
   Re-run blocks are not played.
-- Rooms force `nosave=1` (an empty card everywhere).
+- Rooms start with an empty card that is not kept, as with `nosave=1`.
 
 ### The timeline (platform/web/fsa_net.js)
 

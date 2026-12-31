@@ -19,12 +19,9 @@ Module.fsaNetLobby = async function () {
   if (!roomArg) return null;
   const log = (s) => (window.fsaLog || console.log)('[room] ' + s);
   const ui = netUi();
-  // Every browser must start from the same (empty) memory card.
-  if (q.get('nosave') !== '1') {
-    q.set('nosave', '1');
-    location.replace(location.pathname + '?' + q.toString());
-    await new Promise(() => {});
-  }
+  // Every browser must start from the same (empty) memory card: fsa_save.js sees
+  // the room in the URL. Never reload the page from here: the disc has been
+  // chosen by now, and a reload loses it until its copy in disc_store.js is done.
 
   // Which build and which disc: a room only takes browsers that agree on both.
   const sha = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -114,13 +111,17 @@ Module.fsaNetLobby = async function () {
       }
     };
   });
-  setInterval(() => send({ t: 'ping', c: performance.now() }), 1000);
+  const pinger = setInterval(() => send({ t: 'ping', c: performance.now() }), 1000);
   send({ t: 'ping', c: performance.now() });
   try {
     await started;
   } catch (e) {
-    ui.error(String(e.message || e));
-    throw e;
+    clearInterval(pinger);
+    ws.onclose = ws.onmessage = null;
+    ws.close();
+    log(e);
+    await ui.error(String(e.message || e));  // until Retry is pressed
+    return Module.fsaNetLobby();
   }
   ui.hideLobby();
 
@@ -229,7 +230,12 @@ function netUi() {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const api = {
     status(text) { box().innerHTML = `<h2>Online</h2><p>${esc(text)}</p>`; },
-    error(text) { box().innerHTML = `<h2>Online</h2><p class="err">${esc(text)}</p><button onclick="location.reload()">Retry</button>`; },
+    // Shows the error; resolves when the player presses Retry.
+    error(text) {
+      const b = box();
+      b.innerHTML = `<h2>Online</h2><p class="err">${esc(text)}</p><button>Retry</button>`;
+      return new Promise((resolve) => { b.querySelector('button').onclick = resolve; });
+    },
     lobby(sess, onStart) {
       const link = new URL(location.href);
       link.searchParams.delete('seat');
