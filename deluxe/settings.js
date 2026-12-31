@@ -335,7 +335,8 @@
 
   var COLORS = ['#3fb950', '#f85149', '#58a6ff', '#bc8cff'];
   var GC_LABEL = { A: 'A', B: 'B', X: 'X', Y: 'Y', Z: 'Z', L: 'L', R: 'R', START: 'START', UP: 'D-pad up', DOWN: 'D-pad down',
-                   LEFT: 'D-pad left', RIGHT: 'D-pad right', SUP: 'Stick up', SDOWN: 'Stick down', SLEFT: 'Stick left', SRIGHT: 'Stick right' };
+                   LEFT: 'D-pad left', RIGHT: 'D-pad right', SUP: 'Stick up', SDOWN: 'Stick down', SLEFT: 'Stick left', SRIGHT: 'Stick right',
+                   CUP: 'C stick up', CDOWN: 'C stick down', CLEFT: 'C stick left', CRIGHT: 'C stick right' };
   var FAMILY_NAME = { xbox: 'Xbox / XInput pads', ps: 'PlayStation pads', switch: 'Switch Pro', 'joycon-pair': 'Joy-Con pair',
                       'joycon-l': 'Joy-Con (L)', 'joycon-r': 'Joy-Con (R)', '8bitdo': '8BitDo pads', generic: 'Other pads' };
   var CONTROL_NAME = {
@@ -353,7 +354,7 @@
   }
   function keyName(code) {
     if (!code) return '—';
-    return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '→ ').replace('ShiftLeft', 'Left Shift')
+    return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, 'Arrow ').replace('ShiftLeft', 'Left Shift')
       .replace('ShiftRight', 'Right Shift').replace('Numpad', 'Num ');
   }
   function loadRemap() { try { return JSON.parse(localStorage.getItem('fsaport.remap') || '{}') || {}; } catch (e) { return {}; } }
@@ -470,7 +471,7 @@
       return rows;
     }
     if (id === 'remap') {
-      rows.push(section('remap:kbA', 'Keyboard (WASD)', 'Player 1\'s keys: WASD, Space, Left Shift, E, Q, Enter, Z, C, F.'));
+      rows.push(section('remap:kbA', 'Keyboard (WASD)', 'Player 1\'s keys: WASD to move, J or Left Shift for B (the sword), K or Space for A, L or C for R (lift), and more. H shows them in the game.'));
       rows.push(section('remap:kbB', 'Keyboard (arrow keys)', 'The second keyboard player: the arrows, . , / M ; \' L and Right Shift (or the numpad).'));
       var fams = {};
       (c ? c.list() : []).forEach(function (d) { if (d.kind === 'pad') fams[d.family] = (fams[d.family] || []).concat(d.name); });
@@ -487,7 +488,7 @@
     if (id.indexOf('remap:') === 0) {
       var rm = loadRemap(), kb = id === 'remap:kbA' || id === 'remap:kbB';
       var set_ = kb ? id.slice(6) : null, fam = kb ? null : id.slice(10);
-      var gcs = kb ? ['A', 'B', 'X', 'Y', 'Z', 'L', 'R', 'START', 'SUP', 'SDOWN', 'SLEFT', 'SRIGHT']
+      var gcs = kb ? ['A', 'B', 'X', 'Y', 'Z', 'L', 'R', 'START', 'SUP', 'SDOWN', 'SLEFT', 'SRIGHT', 'CUP', 'CDOWN', 'CLEFT', 'CRIGHT']
                    : ['A', 'B', 'X', 'Y', 'Z', 'L', 'R', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
       gcs.forEach(function (g) {
         rows.push({ kind: 'bind', label: GC_LABEL[g], gc: g, set: set_, fam: fam,
@@ -497,7 +498,8 @@
             if (kb) {
               var m = c ? c.keyMap(set_) : {}, keys = [];
               var bit = { A: 0x100, B: 0x200, X: 0x400, Y: 0x800, Z: 0x10, L: 0x40, R: 0x20, START: 0x1000,
-                          SUP: 'up', SDOWN: 'down', SLEFT: 'left', SRIGHT: 'right' }[g];
+                          SUP: 'up', SDOWN: 'down', SLEFT: 'left', SRIGHT: 'right',
+                          CUP: 'cup', CDOWN: 'cdown', CLEFT: 'cleft', CRIGHT: 'cright' }[g];
               for (var code in m) if (m[code] === bit) keys.push(keyName(code));
               return keys.join(', ') || '—';
             }
@@ -865,8 +867,8 @@
     else if (k === 'ArrowDown' || k === 'KeyS' || k === 'Numpad5' || k === 'Numpad2') move(1);
     else if (k === 'ArrowLeft' || k === 'KeyA' || k === 'Numpad4') change(-1);
     else if (k === 'ArrowRight' || k === 'KeyD' || k === 'Numpad6') change(1);
-    else if (!e.repeat && (k === 'Enter' || k === 'Space' || k === 'NumpadEnter' || k === 'Period' || k === 'Numpad0')) activate();
-    else if (!e.repeat && (k === 'Escape' || k === 'Backspace' || k === 'ShiftLeft' || k === 'Comma' || k === 'NumpadDecimal')) back();
+    else if (!e.repeat && (k === 'Enter' || k === 'Space' || k === 'NumpadEnter' || k === 'KeyK' || k === 'Period' || k === 'Numpad0')) activate();
+    else if (!e.repeat && (k === 'Escape' || k === 'Backspace' || k === 'ShiftLeft' || k === 'KeyJ' || k === 'Comma' || k === 'NumpadDecimal')) back();
     else if (!e.repeat && (k === 'F1' || k === 'Semicolon')) close('key');
   }, true);
 

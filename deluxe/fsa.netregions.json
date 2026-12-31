@@ -1,6 +1,6 @@
 {
 "version": 1,
-"bytes": 3126290,
+"bytes": 3126291,
 "ranges": [
 [
 551288,
@@ -76,10 +76,14 @@
 ],
 [
 4298080,
-4367154
+4367156
 ],
 [
-4367996,
+4367977,
+4367984
+],
+[
+4368004,
 5778948
 ],
 [
@@ -116,7 +120,7 @@
 "libfsa_platform.a(audio_dsp.cpp.o)": 265381,
 "libfsa_platform.a(audio.cpp.o)": 74,
 "libfsa_platform.a(gba_link.cpp.o)": 1049708,
-"libfsa_units_2.a": 1607533,
+"libfsa_units_2.a": 1607541,
 "libaurora_os.a(OSAlloc.cpp.o)": 20,
 "libfsa_units_3.a": 104800,
 "libaurora_os.a(OSMemory.cpp.o)": 12,
