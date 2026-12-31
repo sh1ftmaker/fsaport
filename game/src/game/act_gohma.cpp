@@ -189,9 +189,6 @@ void Gohma_804A307C::vfunc_0x44() {
     field_0x230 = 5;
 }
 
-// FIXME: 98.59 %, missing/extra; behaviour drift.
-// FIXME: emitter stops also store 1 at emitter+0x24 right after the status-bit store
-// (JPAEmitter.h has no field there, same as act_force_gem_wooden).
 void Gohma_804A307C::fn_801AB6A8() {
     JGeometry::TBox2f box(mBox);
     box.addPos(mPos.x, mPos.y);
@@ -269,13 +266,11 @@ void Gohma_804A307C::fn_801AB6A8() {
         setEmitterPos_8013CB44(mEmitters[0], &mPos, 0, -1, true);
         setEmitterPos_8013CB44(mEmitters[1], &mPos, 0, 1, true);
         if (mTimers[2] == 1) {
-            if (mEmitters[0] != NULL) {
-                mEmitters[0]->stopCreateParticle();
-                mEmitters[0] = NULL;
-            }
-            if (mEmitters[1] != NULL) {
-                mEmitters[1]->stopCreateParticle();
-                mEmitters[1] = NULL;
+            for (s32 i = 0; i < 2; i++) {
+                if (mEmitters[i] != NULL) {
+                    mEmitters[i]->becomeInvalidEmitter();
+                    mEmitters[i] = NULL;
+                }
             }
             field_0x230 = 3;
         }
