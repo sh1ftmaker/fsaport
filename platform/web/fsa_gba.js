@@ -121,7 +121,7 @@ Module.fsaGbaInit = function () {
       c.height = 160;
       c.style.cssText = `display:block;width:${240 * scale}px;height:${160 * scale}px;image-rendering:pixelated`;
       row.append(c);
-      return { c, ctx: c.getContext('2d'), img: new ImageData(240, 160) };
+      return { c, ctx: c.getContext('2d', { willReadFrequently: true }), img: new ImageData(240, 160) };  // in memory: see fsa_coop.js views()
     };
     const a = mk(), b = mk();
     const head = document.createElement('div');

@@ -112,7 +112,7 @@ options through it.
 | Row | Values | Kept in | URL |
 |---|---|---|---|
 | P1-P4 | each player's device; choose P2-P4 (twice) to remove them | | |
-| Add a player with the touch pad | (a gamepad joins with Start / Guide, `;` the arrows player) | | |
+| Add a player with the touch pad | (a gamepad joins with Start / Guide, `;` held the arrows player) | | |
 | Most players | 1-4: joins stop there | `maxplayers` | `?maxplayers=` |
 | Player list on screen | Auto (a few seconds after a change), Always, Never | `roster` | `?roster=` |
 | GBA screens: in houses and caves | GameCube-drawn, Native, Off | `coopview` | `?coopview=gc\|native\|0` |
@@ -139,7 +139,7 @@ relay (the static site) the rows say what is needed.
 | Controller test | the `?padtest=1` view, over the menu (B closes it) | | |
 
 **Remapping.** Each GameCube button (A B X Y Z L R START and the d-pad on a
-gamepad; the stick directions instead of the d-pad on a keyboard set) is a
+gamepad; the directions of both sticks instead of the d-pad on a keyboard set) is a
 row; choose it, then press the key or the controller button. Keyboard: the key
 replaces every default key of that button and leaves whatever it did before.
 Gamepads: per kind of controller (all Xbox pads share one mapping), any
@@ -276,7 +276,7 @@ menu (the rows only build the same `?room=` URLs the page took), fullscreen.
 - **The roster** was always on screen; it now shows for a few seconds after a
   change (Auto). Always / Never are in PLAYERS.
 - **Remapping is per kind of controller**, not per physical pad, and
-  keyboards have no d-pad / C-stick rows.
+  keyboards have no d-pad rows.
 - **The touch pad's Auto** is this menu's: touch.js still stores its own
   on / off at every load.
 - **Text rows** (relay address, room code) need a keyboard (on-screen or

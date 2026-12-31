@@ -28,7 +28,7 @@ before any game code runs (`platform/web/fsa_disc.js`, `platform/dol_data.cpp`).
 | Boots in Chrome over WebGPU | yes: threads, disc, archives, audio init, the Nintendo boot logo drawn by the game's own code |
 | Title screen | yes, rendered by the game's own code (J2D, J3D, particles) |
 | Menus and the new-quest opening | yes: mode/file/player select and the prologue narration |
-| Input | keyboard (Enter = Start, Space = A, Shift = B, WASD = stick, C = R to lift, Z = L or Q = Y to gather the Links, E = X, arrows = C-stick for formations), gamepads, an on-screen touch controller on phones and tablets, and phones as controllers for up to four players (`--phones`, below) |
+| Input | keyboard (WASD = stick; J = B, K = A, L = R to lift, U = L to gather the Links, I = X, O = Z on the right hand, each also beside WASD; 1-4 = C-stick for formations; Enter = Start), gamepads, an on-screen touch controller on phones and tablets, and phones as controllers for up to four players (`--phones`, below) |
 | Speed | 60 frames per 60 retraces everywhere tested; <= ~4 ms of CPU per frame |
 | Past the prologue | yes: Hyrule Castle and the stages load and play; scripted runs through the castle and the start of a level in each of worlds 1 to 7 are compared with the original in Dolphin ([docs/HARNESS.md](docs/HARNESS.md)); no playthrough from start to end is recorded yet |
 | Audio | yes: music, sound effects and movie sound through Web Audio (starts on the first key, touch or click); no reverb yet |
@@ -55,15 +55,32 @@ iOS browser: they all use Safari's engine; tested on 27.2); Safari on macOS
 of the same release. Firefox only where it has both WebGPU and JSPI on.
 No special headers are needed (no SharedArrayBuffer).
 
-Controls: a gamepad (standard mapping), or the keyboard: WASD = stick,
-Space = A, Left Shift = B, E = X, Q = Y, Enter = Start, Z = L, C = R, F = Z,
-arrow keys = C-stick. On touch screens an on-screen controller appears
+Controls: a gamepad (standard mapping), or the keyboard:
+
+| Keys | GameCube | In the game |
+|---|---|---|
+| W A S D (or the arrows) | stick | move |
+| J or Left Shift | B | sword (hold and let go: spin) |
+| K or Space | A | talk, read on, use an item |
+| L or C | R | lift, throw, pull |
+| U or Z, Q | L, Y | call the Links together |
+| I or E | X | next Link, when apart |
+| 1 2 3 4 | C-stick | formation: square, line front to back, diamond, side by side |
+| O or F | Z | close / open the cave window |
+| Enter | Start | pause |
+| Tab (hold) | | fast forward |
+| H | | show / hide this list on the screen |
+
+**The opening** of a new file can be skipped: hold Enter (Start on a pad) for
+a second, or press **Skip the opening** at the bottom of the screen; hold Tab
+(R on a pad) to fast-forward it instead.
+On touch screens an on-screen controller appears
 (**Menu > Controls** turns it on or off).
 **Menu** (top right, or Escape) is the port's SETTINGS: players, controls and
 remapping, display, audio, saves, accessibility (docs/SETTINGS.md); it is also
 beside the game's main menu and pause menu (Z there opens it), and the game
-pauses while it is open. Local co-op: press Start on another gamepad (or `;`
-for a second keyboard player on the arrow keys, or **+ Join** in the roster)
+pauses while it is open. Local co-op: press Start on another gamepad (or hold
+`;` for a second keyboard player on the arrow keys, or **+ Join** in the roster)
 to drop in as the next Link, mid-stage; hold Back (Backspace) to drop out
 (docs/MULTIPLAYER.md, "Local co-op"). Online rooms need a relay server (`netplay/relay.mjs`,
 docs/NETPLAY.md): on the site they are offered only when the page is opened

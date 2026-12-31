@@ -42,6 +42,11 @@ extern "C" void platform_coop_pads(PADStatus* status);  // platform/coop.cpp (de
 extern "C" void platform_coop_frame();
 extern "C" int fsa_coop_on();
 extern "C" void platform_settings_pads(PADStatus* status);  // platform/settings.cpp (deluxe)
+extern "C" void fsa_opening_pads(PADStatus* status);        // game/src/port/opening.cpp (deluxe)
+
+// The page's "Skip" button (platform/web/fsa_skip.js): START held on player 1's pad.
+static bool g_pageStart = false;
+extern "C" EMSCRIPTEN_KEEPALIVE void fsa_opening_press(int on) { g_pageStart = on != 0; }
 
 extern "C" void fsa_pad_after_read(PADStatus* status) {
   PADStatus& p = status[0];
@@ -57,12 +62,16 @@ extern "C" void fsa_pad_after_read(PADStatus* status) {
     if (g_touch.triggerR > p.triggerRight)
       p.triggerRight = g_touch.triggerR;
   }
+  if (g_pageStart && p.err == PAD_ERR_NONE)
+    p.button |= PAD_BUTTON_START;
   // The SETTINGS menu's way in from the game's main and pause menus
   // (platform/settings.cpp, deluxe): live pads only, before they are recorded.
   platform_settings_pads(status);
   // The behaviour harness (platform/harness.cpp): sync points, then replay
   // replaces or record logs all four pads.
   platform_harness_pad(status);
+  // The opening: START held skips it (after the netplay timeline: a room skips together).
+  fsa_opening_pads(status);
   // The GBA link's local peer (platform/gba_link.cpp, deluxe) takes each GBA's
   // buttons from the pad of its port, as the game saw it at this read.
   FsaGbaPadsRead(status);

@@ -1140,6 +1140,9 @@ void GameRoot_8049EF20::draw_80136828() {
                 lbl_8053AD68->fn_8037A580();
                 gGameRoot2_8053AB10->fn_8013B71C();
                 gGameRoot2_8053AB10->fn_8013B618();
+#ifdef FSA_PORT
+                fn_8038D4A8(); // the text windows: the votes are on the TV here (openMessage_80389BF0)
+#endif
                 lbl_8053ADC8->fn_803DA6B4();
             } else {
                 gGameRoot2_8053AB10->fn_8013BB64();

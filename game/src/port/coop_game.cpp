@@ -33,7 +33,9 @@
 //            disconnect check, GameRoot update, skips it), the mask bits off,
 //            the GBA unplugged, and Link p follows a present player again.
 //            With player 1 alone the game goes back to single-player rules
-//            (field_0x7e = 0: all Links on pad 0, following Link 0).
+//            (field_0x7e = 0: all Links on pad 0, following Link 0) and player
+//            1 to a GameCube pad (kind 2, the GBA co-op plugged for it taken
+//            out), so houses and caves show in the game's window on the TV.
 //
 // While a port is between a pad and a GBA (the boot and handshake take a few
 // frames), the game's "controller / GBA disconnected" check would see a stale
@@ -70,6 +72,8 @@ u8 sWant = 1;        // players wanted (bit 0 always)
 u8 sLeaving = 0;     // players asked to leave, not yet out of the mask
 bool sEngaged = false;
 u32 sWaitSince[4];   // read at which a port's GBA was plugged
+bool sPluggedP1 = false;  // port 0's GBA is co-op's (not ?gba=N's or a room's)
+bool sPadBack = false;    // it was unplugged: player 1's pad is not read yet
 char sWhy[96] = "";
 u8 sLastMask = 0, sLastKinds = 0, sLast7e = 0xFF;
 
@@ -197,6 +201,10 @@ void plug(s32 p) {
     if (FsaGbaPresent(p))
         return;
     FsaGbaAttach(p, NULL);
+    if (p == 0) {
+        sPluggedP1 = true;
+        sPadBack = false;
+    }
     sWaitSince[p] = fsa_harness_reads();
     // A port the game knows as a GameCube pad is probed again only when the
     // pad stops answering; make the client probe now.
@@ -277,6 +285,11 @@ int fsa_coop_game_request(int p, int on) {
 
 const char* fsa_coop_game_why() { return sWhy; }
 
+// For the page's keyboard help: a stage is being played (not the opening).
+__attribute__((used, visibility("default"))) int fsa_coop_in_stage() {
+    return in_stage() && gGameRoot_8053AAF8->field_0x58 == 0 && lbl_80529DEC.mStage_0x118 < 8;
+}
+
 // Bits 0-3: players taking part in the running game (the mask, or what is
 // wanted outside a stage); bits 8-11: players wanted; bits 16-19: ports whose
 // GBA is plugged but not linked yet.
@@ -344,6 +357,26 @@ void fsa_coop_game_frame() {
         if (!((sWant >> p) & 1) && FsaGbaPresent(p) && !(stage ? takes_part(p) : false)) {
             FsaGbaDetach(p);
             note("unplug", p);
+        }
+    }
+    // Player 1 alone again: back to the pad it had before the first join. A
+    // lone player on a GBA would get its houses and caves on the GBA's screen
+    // instead of the game's own window on the TV.
+    if (!needP1 && sPluggedP1 && FsaGbaPresent(0) && !(stage && (r->mPlayerMask & 0xE))) {
+        if (kind_of(0) == 1)
+            set_kind(0, 2);
+        FsaGbaDetach(0);
+        sPluggedP1 = false;
+        sPadBack = true;
+        note("unplug", 0);
+    }
+    if (sPadBack) {
+        if (lbl_8053AD30->fn_8030A388(0)) {
+            sPadBack = false;
+            note("pad_back", 0);
+        } else {  // no "disconnected" window while the port is probed again
+            lbl_8053AD30->field_0xdc[0] = 0;
+            lbl_8053AD30->field_0xe0[0] = 0;
         }
     }
     if (r->mPlayerMask != sLastMask || r->field_0x83 != sLastKinds || r->field_0x7e != sLast7e) {

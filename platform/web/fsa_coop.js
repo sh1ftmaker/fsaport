@@ -4,8 +4,10 @@
 // An input-device core in the manner of katam-port's web/input_devices.js:
 // every device is a potential player and people join and leave at any time.
 //
-//   devices   keyboard set A (WASD, Space, Left Shift, E, Q, Enter, Z, C, F),
-//             keyboard set B (the arrows and . , / ; ' M and Right Shift, or the
+//   devices   keyboard set A (WASD to move; J or Left Shift = B, K or Space =
+//             A, L or C = R, I or E = X, Q = Y, U or Z = L, O or F = Z, 1-4 =
+//             C stick, Enter = Start; H shows the keys; J K L I U O only while
+//             the arrow keys have no player of their own), keyboard set B (the arrows and . , / ; ' M and Right Shift, or the
 //             numpad), the on-screen touch pad, and each Gamepad API pad:
 //             Xbox / XInput pads, DualShock 4 / DualSense, Switch Pro, Joy-Cons,
 //             8BitDo and others, recognised from gamepad.id and read with the
@@ -21,7 +23,7 @@
 //             device plays exactly as before.
 //   join      Start or Guide on a gamepad that is not the one player 1 is
 //             using (or A, as the press that makes the browser show the pad),
-//             set B's Start, a parked device's Start, or Join in the roster:
+//             set B's Start (;) held for half a second, a parked device's Start, or Join in the roster:
 //             the device becomes the next free player (P2..P4). That press
 //             does not reach the game.
 //   leave     hold Back / View (gamepad) / Backspace (set B) / ` (set A) for a
@@ -72,13 +74,19 @@ Module.fsaCoopInit = function () {
   const COLORS = ['#3fb950', '#f85149', '#58a6ff', '#bc8cff'];  // the Links: green, red, blue, purple
   const NAMES = ['Green', 'Red', 'Blue', 'Purple'];
   const SLOTS = 4;
-  const HOLD_LEAVE_MS = 1500, GRACE_MS = 3000;
+  const HOLD_LEAVE_MS = 1500, HOLD_JOIN_MS = 600, GRACE_MS = 3000;
 
-  // Keyboard sets (KeyboardEvent.code). Values: a PAD bit, or a stick axis.
-  const KEYS_A = {
+  // Keyboard sets (KeyboardEvent.code). Values: a PAD bit, or a stick axis
+  // (main stick up / down / left / right, C stick cup / cdown / cleft / cright).
+  // Set A: the left hand moves, the right hand has the buttons (J the sword,
+  // K action, L lift); every button is also near WASD, for playing with the
+  // left hand alone. 1-4 are the C stick, the four formations.
+  const RIGHT_HAND = { KeyJ: P.B, KeyK: P.A, KeyL: P.R, KeyI: P.X, KeyU: P.L, KeyO: P.Z };
+  const KEYS_A = Object.assign({
     KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
     Space: P.A, ShiftLeft: P.B, KeyE: P.X, KeyQ: P.Y, Enter: P.START, KeyZ: P.L, KeyC: P.R, KeyF: P.Z,
-  };
+    Digit1: 'cup', Digit2: 'cdown', Digit3: 'cleft', Digit4: 'cright',
+  }, RIGHT_HAND);
   const KEYS_B = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     Period: P.A, Comma: P.B, Slash: P.X, KeyM: P.Y, Semicolon: P.START, Quote: P.Z, ShiftRight: P.R, KeyL: P.L,
@@ -92,9 +100,11 @@ Module.fsaCoopInit = function () {
   // every default key of that GameCube control.
   const KEY_DEFAULT = { kbA: KEYS_A, kbB: KEYS_B };
   const GCK = { A: P.A, B: P.B, X: P.X, Y: P.Y, Z: P.Z, L: P.L, R: P.R, START: P.START,
-                SUP: 'up', SDOWN: 'down', SLEFT: 'left', SRIGHT: 'right' };
+                SUP: 'up', SDOWN: 'down', SLEFT: 'left', SRIGHT: 'right',
+                CUP: 'cup', CDOWN: 'cdown', CLEFT: 'cleft', CRIGHT: 'cright' };
   let remap = {};
   const keyMaps = { kbA: KEYS_A, kbB: KEYS_B };
+  let boundA = new Set();  // keys the player bound in set A (theirs also while set B plays)
   function loadRemap() {
     try { remap = JSON.parse(localStorage.getItem('fsaport.remap') || '{}') || {}; } catch (e) { remap = {}; }
     for (const set of ['kbA', 'kbB']) {
@@ -106,6 +116,7 @@ Module.fsaCoopInit = function () {
       }
       for (const g in over) if (g in GCK && over[g]) m[over[g]] = GCK[g];
       keyMaps[set] = m;
+      if (set === 'kbA') boundA = new Set(Object.values(over));
     }
     for (const d of devs.values()) d.popts = null;
   }
@@ -159,18 +170,26 @@ Module.fsaCoopInit = function () {
   }, true);
   window.addEventListener('blur', () => down.clear());
 
-  function keyState(map) {
+  // The arrow keys' player sits at the right half of the keyboard: once it has
+  // joined, set A keeps to the left half. Until then set A has every key that
+  // is in both sets.
+  function keyState(set) {
+    const map = keyMaps[set], alone = kbB.slot < 0;
+    const mine = (code) => (set === 'kbA' ? alone || boundA.has(code) || !(code in RIGHT_HAND) : !alone || !(code in keyMaps.kbA));
     const st = zero();
-    let x = 0, y = 0;
+    let x = 0, y = 0, cx = 0, cy = 0;
     for (const code of down) {
       const v = map[code];
-      if (v === undefined) continue;
+      if (v === undefined || !mine(code)) continue;
       if (v === 'up') y += 127; else if (v === 'down') y -= 127;
       else if (v === 'left') x -= 127; else if (v === 'right') x += 127;
+      else if (v === 'cup') cy += 127; else if (v === 'cdown') cy -= 127;
+      else if (v === 'cleft') cx -= 127; else if (v === 'cright') cx += 127;
       else st.buttons |= v;
     }
-    st.sx = Math.max(-127, Math.min(127, x));
-    st.sy = Math.max(-127, Math.min(127, y));
+    const clamp = (n) => Math.max(-127, Math.min(127, n));
+    st.sx = clamp(x); st.sy = clamp(y);
+    st.cx = clamp(cx); st.cy = clamp(cy);
     if (st.buttons & P.L) st.tl = 255;
     if (st.buttons & P.R) st.tr = 255;
     return st;
@@ -275,8 +294,8 @@ Module.fsaCoopInit = function () {
           if (!(joined >> s & 1) && slots[s]) { const d = devs.get(slots[s]); if (d) d.slot = -1; slots[s] = null; }
       }
     }
-    kbA.st = keyState(keyMaps.kbA);
-    kbB.st = keyState(keyMaps.kbB);
+    kbA.st = keyState('kbA');
+    kbB.st = keyState('kbB');
     // The SETTINGS menu is open: it reads the devices itself; nobody joins,
     // leaves or plays (the game is paused, or in a room gets neutral pads).
     const menu = !!(window.fsaSettings && window.fsaSettings.isOpen());
@@ -321,6 +340,15 @@ Module.fsaCoopInit = function () {
         if (!net && !menu && !slots[d.port] && d.port < maxPlayers && t - d.tried > 500) { d.tried = t; join(d, d.port); }
         if (d.slot < 0) { d.swallow = true; continue; }  // waiting: it drives nobody
       }
+      // The arrow keys join with their Start held for a moment: it is the ;
+      // key, next to player 1's J K L, so a tap must not add a player.
+      if (d === kbB && d.slot < 0 && !net) {
+        const held = !!(st.buttons & P.START) && !menu;
+        st.buttons &= ~P.START;
+        if (!held) d.joinSince = 0;
+        else if (!d.joinSince) { d.joinSince = t; hintUntil = t + 6000; rosterUntil = t + 6000; roster(true); }
+        else if (t - d.joinSince > HOLD_JOIN_MS) { d.joinSince = 0; join(d); }
+      }
       // The join press: Start; on a gamepad also Guide, and A as the press
       // that made the browser show it (?padjoin=). Held, it stays "pressed"
       // until every one of them is up.
@@ -333,10 +361,10 @@ Module.fsaCoopInit = function () {
       const pressed = start && !d.prevStart && !menu;
       d.prevStart = start;
       if (pressed && d.slot < 0 && !net) {
-        // Join: set B's Start, or Start on a gamepad / the touch pad once some
-        // other device is player 1's (the first device anyone uses is P1's).
+        // Join: Start on a gamepad / the touch pad once some other device is
+        // player 1's (the first device anyone uses is P1's).
         const p1Dev = slots[0] || p1Recent;
-        if (d.kind === 'kbB' || ((d.kind === 'pad' || d.kind === 'touch') && p1Dev && p1Dev !== d.id)) join(d);
+        if ((d.kind === 'pad' || d.kind === 'touch') && p1Dev && p1Dev !== d.id) join(d);
       }
       if (active(st) || (d.lg && (d.lg.guide || d.lg.back))) {
         d.last = t;
@@ -534,9 +562,10 @@ Module.fsaCoopInit = function () {
       bar.append(b);
     };
     if (!net && freeSlot() >= 0)
-      btn('+ Join', 'A new player with the touch pad (or press Start / Guide on a gamepad, ; on the keyboard)',
+      btn('+ Join', 'A new player with the touch pad (or press Start / Guide on a gamepad, hold ; on the keyboard)',
           () => { if (!join(touch)) { const d = [...devs.values()].find((x) => x.slot < 0 && x.id !== p1Recent); if (d) join(d); } });
     if (padSeen) btn(rumbleOn ? 'Rumble on' : 'Rumble off', 'Controller rumble (?rumble=0 turns it off)', () => setRumble(!rumbleOn), rumbleOn);
+    btn('Keys', 'The keyboard controls (H)', () => keyHelp(!helpOn), helpOn);
     btn('Pads', 'Controller test: each pad\'s raw buttons and axes and what the game gets', () => padtest(!testPanel), !!testPanel);
     box.append(bar);
     // Browsers show no gamepad to a page until one of its buttons is pressed.
@@ -549,13 +578,81 @@ Module.fsaCoopInit = function () {
     if (!net && freeSlot() >= 0 && now() < hintUntil) {
       const h = document.createElement('div');
       h.className = 'hint';
-      h.textContent = 'Join: Start or Guide on another gamepad, ; (arrow keys player), or + Join';
+      h.textContent = 'Join: Start or Guide on another gamepad, hold ; (arrow keys player), or + Join';
       box.append(h);
     }
   }
   function tick() {
     roster();
   }
+
+  // --- The keyboard controls, on the screen ----------------------------------------
+  // H (or Keys in the roster, or SETTINGS > CONTROLS) shows and hides them; they
+  // also show by themselves for a while when player 1 starts playing on the
+  // keyboard. The rows follow the key map, so a remapped key shows as such.
+  const HELP = [
+    [['up', 'left', 'down', 'right'], 'Move'],
+    [[P.B], 'B: sword (hold and let go: spin)'],
+    [[P.A], 'A: talk, read on, use an item'],
+    [[P.R], 'R: lift, throw, pull'],
+    [[P.L, P.Y], 'L / Y: call the Links together'],
+    [[P.X], 'X: next Link, when apart'],
+    [['cup'], 'Formation: square (C stick up)'],
+    [['cdown'], 'Formation: line, front to back (C stick down)'],
+    [['cleft'], 'Formation: diamond (C stick left)'],
+    [['cright'], 'Formation: side by side (C stick right)'],
+    [[P.Z], 'Z: close / open the cave window'],
+    [[P.START], 'Start: pause'],
+  ];
+  const KEY_LABEL = { ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', Space: 'Space', Enter: 'Enter' };
+  const keyLabel = (c) => KEY_LABEL[c] || c.replace(/^(Key|Digit|Arrow)/, '').replace('Numpad', 'Num ');
+  let helpOn = false, helpUntil = 0, helpShown = false, helpEl = null;
+  function keyHelp(on) {
+    if (on === undefined) return helpOn;
+    helpOn = !!on;
+    helpUntil = 0;
+    if (!helpEl) {
+      helpEl = document.createElement('div');
+      helpEl.id = 'keyhelp';
+      document.body.append(helpEl);
+    }
+    helpEl.classList.toggle('show', helpOn);
+    if (helpOn) {
+      helpShown = true;
+      const map = keyMaps.kbA, twoKb = kbB.slot >= 0;
+      const keysOf = (v) => Object.keys(map).filter((c) => map[c] === v && !(twoKb && c in RIGHT_HAND && !boundA.has(c)));
+      const kbd = (c) => `<kbd>${keyLabel(c)}</kbd>`;
+      const rows = HELP.map(([vs, text]) => `<tr><td>${vs.length > 1 ? vs.map((v) => keysOf(v).map(kbd).join('')).join('') : keysOf(vs[0]).map(kbd).join(' ')}</td><td>${text}</td></tr>`);
+      rows.push(`<tr><td><kbd>Tab</kbd></td><td>Hold: fast forward</td></tr>`, `<tr><td><kbd>Esc</kbd></td><td>Port settings (change any key)</td></tr>`,
+                `<tr><td><kbd>H</kbd></td><td>Hide / show this</td></tr>`);
+      helpEl.innerHTML = `<table>${rows.join('')}</table>`;
+    }
+    roster(true);
+    return helpOn;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e) || owns('KeyH')) return;
+    if (window.fsaSettings && window.fsaSettings.isOpen()) return;
+    keyHelp(!helpOn);
+  });
+  const css4 = document.createElement('style');
+  css4.textContent = `
+#keyhelp{position:fixed;left:12px;top:44%;transform:translateY(-50%);z-index:57;display:none;pointer-events:none;color:#eee;background:rgba(12,14,18,.8);
+  border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 12px;font:12px/1.3 system-ui,sans-serif}
+#keyhelp.show{display:block}
+#keyhelp td{padding:2px 0}
+#keyhelp td:first-child{padding-right:10px;white-space:nowrap}
+#keyhelp kbd{display:inline-block;min-width:1.1em;text-align:center;font:600 11px/1.5 system-ui,sans-serif;background:#2b2f37;
+  border:1px solid #596070;border-bottom-width:2px;border-radius:4px;padding:0 5px;margin-right:2px}`;
+  document.head.append(css4);
+  // By itself: once, when a stage first runs with player 1 on the keyboard.
+  setInterval(() => {
+    if (helpOn && helpUntil && now() > helpUntil) keyHelp(false);
+    if (helpShown || harness || p1Recent !== 'kbA' || sq.get('keyhelp') === '0') return;
+    if (!Module._fsa_coop_in_stage || !Module._fsa_coop_in_stage()) return;
+    keyHelp(true);
+    helpUntil = now() + 14000;
+  }, 500);
 
   // --- Controller test panel (?padtest=1, roster: Pads) ----------------------------
   // Each pad the browser shows: its id, mapping and the layout read with, the
@@ -671,7 +768,9 @@ Module.fsaCoopInit = function () {
       tag.textContent = 'P' + (p + 1);
       el.append(c, tag);
       document.body.append(el);
-      return { el, ctx: c.getContext('2d'), img: new ImageData(240, 160), shown: false };
+      // Kept in memory, not on the GPU: every frame is new pixels, and beside the
+      // game's WebGPU a GPU-backed 2D canvas can stay empty (Chromium, Linux).
+      return { el, ctx: c.getContext('2d', { willReadFrequently: true }), img: new ImageData(240, 160), shown: false };
     });
     let gcMask = -1;
     function inRoom(p) {
@@ -768,6 +867,7 @@ Module.fsaCoopInit = function () {
     remap: () => { loadRemap(); roster(true); },
     maxPlayers: (n) => { if (n) { maxPlayers = Math.max(1, Math.min(SLOTS, n)); roster(true); } return maxPlayers; },
     keyMap: (set) => Object.assign({}, keyMaps[set]),
+    keyHelp,
     roster: (m) => { if (m) { rosterMode = m; rosterUntil = now() + 4000; rosterVisible(); } return rosterMode; },
   };
   loadRemap();
@@ -786,7 +886,7 @@ Module.fsaCoopInit = function () {
   const loop = () => { poll(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   setInterval(() => { if (document.hidden) poll(); }, 50);  // rAF stops in a hidden tab
-  log('on: devices follow P1; press Start or Guide on another gamepad (or ; ) to join');
+  log('on: devices follow P1; press Start or Guide on another gamepad (or hold ; ) to join');
   roster(true);
   if (q.get('padtest') === '1') padtest(true);
 };

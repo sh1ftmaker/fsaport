@@ -73,8 +73,58 @@ static inline bool checkSync(s32 window, u32 msg) {
     return false;
 }
 
+#ifdef FSA_PORT
+// The port has no Game Boy Advance to read a text on: a linked port is a GBA
+// endpoint of the port's own (platform/gba_link.cpp), whose player looks at
+// the shared screen. The original sends the texts of a player in a house or
+// cave (and, with more players, every text that is not for all of them) to
+// that player's GBA once its program runs, and waits there for its key; here
+// every text opens on the TV. The TV's box has one place, so a second one
+// open at the same time goes above it: the box's own offset (option 0x2000).
+enum { TV_BOX_STEP = 120 };
+static inline bool textsOnTv() { return true; }
+
+static f32 tvBoxOffset(s32 player) {
+    for (s32 row = 0; row < 4; row++) {
+        bool taken = false;
+        for (s32 i = 0; i < 4; i++) {
+            MessageWindow_804AF490* w = lbl_8053AD78->mWindows[i];
+            if (i == player || w->fn_80390818() != 1 || (w->field_0x28 & 0x40)) {
+                continue;
+            }
+            f32 y = (w->field_0x28 & 0x2000) ? w->field_0x50.y : 0.0f;
+            if ((s32)((TV_BOX_STEP / 2 - y) / TV_BOX_STEP) == row) {
+                taken = true;
+            }
+        }
+        if (!taken) {
+            return (f32)(-row * TV_BOX_STEP);
+        }
+    }
+    return 0.0f;
+}
+
+// Moves a box that would open over another one (flags 0x4000: the caller
+// gives a place of its own; 0x40: plain text without a box).
+static inline void placeTvBox(s32 player, JGeometry::TVec3f* pos, u16* flags) {
+    if (*flags & (0x4000 | 0x40)) {
+        return;
+    }
+    f32 y = tvBoxOffset(player);
+    if (y != 0.0f) {
+        pos->set(0.0f, y, 0.0f);
+        *flags |= 0x4000;
+    }
+}
+#else
+static inline bool textsOnTv() { return false; }
+#endif
+
 // Whether the window may open at once: fn_80303750 holds and no window is opening.
 static inline bool canOpen(s32 window) {
+    if (textsOnTv()) {
+        return true;
+    }
     if (!fn_80303750(windowIndex(window))) {
         return false;
     }
@@ -289,7 +339,7 @@ bool openMessageById_8038C678(s32 player, u32 msg, s32 serial, s32 layer, JGeome
         if (layer < 8) {
             return openById(window, player, msg, serial, pos, flags);
         }
-        if (!fn_8022C8EC(0)) {
+        if (textsOnTv() || !fn_8022C8EC(0)) {
             JGeometry::TVec2f screen;
             screen.x = 320.0f;
             screen.y = 240.0f;
@@ -356,7 +406,7 @@ bool openMessageById_8038C678(s32 player, u32 msg, s32 serial, s32 layer, JGeome
             if (layer < 8) {
                 return lbl_8053AD78->fn_80389F78(window, player, msg, pos, flags);
             }
-            if (!fn_8022C8EC(0)) {
+            if (textsOnTv() || !fn_8022C8EC(0)) {
                 JGeometry::TVec2f screen;
                 screen.x = 320.0f;
                 screen.y = 240.0f;
@@ -434,7 +484,7 @@ bool openMessage_8038AD24(s32 player, u32 msg, s32 serial, s32 layer, JGeometry:
         if (layer < 8) {
             return lbl_8053AD78->fn_8038A42C(window, player, msg, serial, pos, flags);
         }
-        if (!fn_8022C8EC(0)) {
+        if (textsOnTv() || !fn_8022C8EC(0)) {
             JGeometry::TVec2f screen;
             screen.x = 320.0f;
             screen.y = 240.0f;
@@ -522,6 +572,9 @@ bool MessageManager_804AF070::fn_8038A42C(s32 player, s32 actor, s32 value, s32 
                 }
                 lbl_8053AD78->mWindows[player]->fn_80390E40(value, false);
                 JGeometry::TVec3f boxPos = pos; // only to match: a local copy of the by-value position
+#ifdef FSA_PORT
+                placeTvBox(player, &boxPos, &flags);
+#endif
                 MessageWindow_804AF490* window = lbl_8053AD78->mWindows[player];
                 window->field_0x50 = boxPos;
                 window->field_0x30 = serial;
@@ -566,6 +619,9 @@ bool MessageManager_804AF070::fn_80389F78(s32 player, s32 arg, s32 value, JGeome
             }
             lbl_8053AD78->mWindows[player]->fn_80390E40(value, false);
             JGeometry::TVec3f boxPos = pos; // only to match: a local copy of the by-value position
+#ifdef FSA_PORT
+            placeTvBox(player, &boxPos, &flags);
+#endif
             MessageWindow_804AF490* window = lbl_8053AD78->mWindows[player];
             window->field_0x50 = boxPos;
             window->field_0x30 = -1;
@@ -599,6 +655,28 @@ bool MessageManager_804AF070::fn_80389F78(s32 player, s32 arg, s32 value, JGeome
 
 bool openMessage_80389BF0(s32 player, s32 value) {
     s32 index = windowIndex(player);
+#ifdef FSA_PORT
+    // The result screen's votes ("Who helped you this time?"): one box per
+    // player on the TV, one above the other, each on its player's pad.
+    if (getMessageWindowState_8037F1E4(index) == 0) {
+        MessageWindow_804AF490* window = lbl_8053AD78->mWindows[index];
+        // Rows of their own, player 1's on top, so that four fit.
+        s32 below = 0;
+        for (s32 i = index + 1; i < 4; i++) {
+            below += (gGameRoot_8053AAF8->mPlayerMask >> i) & 1;
+        }
+        JGeometry::TVec3f boxPos;
+        boxPos.set(0.0f, (f32)(36 - below * 100), 0.0f);
+        window->fn_80390E40(value, false);
+        window->field_0x50 = boxPos;
+        window->field_0x30 = -1;
+        window->field_0x24 = 6;
+        window->field_0x28 |= 0x2000 | 0x1000 | 0x80 | 0x20;
+        lbl_8053AD78->field_0xfc[lbl_8053AD78->field_0xf8] = index;
+        lbl_8053AD78->field_0xf8++;
+        return true;
+    }
+#else
     if (getMessageWindowState_8037F1E4(index) == 0 && !fn_80303750(index)) {
         lbl_8053AD78->mWindows[index]->fn_80390E40(value, false);
         lbl_8053AD78->mWindows[windowIndex(index)]->field_0x24 = 1;
@@ -607,6 +685,7 @@ bool openMessage_80389BF0(s32 player, s32 value) {
         lbl_8053AD78->mWindows[index]->field_0x28 |= 0x20;
         return true;
     }
+#endif
     return false;
 }
 
@@ -952,6 +1031,11 @@ bool fn_80385960(s32 player) {
     if (mappedWindow(window)->field_0x24 == 5 || mappedWindow(window)->field_0x24 == 8) {
         if (mappedWindow(window)->field_0x40 == 0) {
             if (((lbl_8053AD78->mWindows[window]->field_0x28 >> 12) & 1) == 1) {
+#ifdef FSA_PORT
+                if (mappedWindow(window)->field_0x24 == 8) { // a vote, on the TV here
+                    removeFromOrder(windowIndex(window));
+                }
+#endif
                 lbl_8053AD78->mWindows[window]->reset_80391678();
                 return true;
             }

@@ -439,8 +439,8 @@ Every connected device is a potential player:
 
 | device | keys | join | leave (hold 1.5 s) |
 |---|---|---|---|
-| keyboard set A | WASD, Space A, Left Shift B, E X, Q Y, Enter Start, Z L, C R, F Z (the old port-0 keys, arrows excepted) | (it is player 1's by default) | `` ` `` |
-| keyboard set B | arrows, `.` A, `,` B, `/` X, M Y, `;` Start, `'` Z, L L, Right Shift R; or the numpad (8456, 0 A, . B, 1 X, 2 Y, Enter Start) | `;` / Numpad Enter | Backspace |
+| keyboard set A | WASD; right hand J B, K A, L R, I X, U L, O Z; left hand Space A, Left Shift B, E X, Q Y, Z L, C R, F Z; 1-4 the C stick (up, down, left, right); Enter Start ([The keyboard](#the-keyboard)) | (it is player 1's by default) | `` ` `` |
+| keyboard set B | arrows, `.` A, `,` B, `/` X, M Y, `;` Start, `'` Z, L L, Right Shift R; or the numpad (8456, 0 A, . B, 1 X, 2 Y, Enter Start) | `;` / Numpad Enter, held 0.6 s | Backspace |
 | each Gamepad API pad (Xbox / XInput, DualShock 4 / DualSense, Switch Pro, Joy-Cons, 8BitDo, others; [Controllers](#controllers-fsa_padsjs)) | A B X Y, Start, RB / LB = Z, triggers = analog L R (click at full press), d-pad, left stick, right stick = C stick | Start or Guide (or A, as the press that makes the browser show the pad) | Back / View |
 | the touch pad | the on-screen controller | **+ Join** in the roster, or its START once someone else is P1 | the roster's × |
 
@@ -472,6 +472,46 @@ Moving a device between players therefore changes nothing but which input
 drives which port. The page is off in harness runs (the script drives the
 pads; its `set` steps `coop_join` / `coop_leave` make the requests) and limited
 in netplay rooms (below).
+
+### The keyboard
+
+One player has the whole keyboard: WASD (or the arrows) moves, the right hand
+has the buttons (J is B, the sword), and every button is also beside WASD.
+Once the arrow player has joined, set A keeps to the left half (J K L I U O
+are nobody's, or the arrow player's), except for keys the player bound there
+in SETTINGS. The arrow player joins on `;` **held** for 0.6 s: `;` is next to
+J K L, and a tap used to bring in a second player by accident; a tap now only
+shows the hint. The key list (`#keyhelp`) follows the key map; H or **Keys** in
+the roster toggles it, and it shows itself once, for 14 s, when player 1 first
+plays a stage on the keyboard (`?keyhelp=0`: never by itself). Test:
+`tools/web_keys_test.mjs` (real key events, every key against the pad the
+game gets).
+
+### Texts on the TV
+
+The original sends the texts of a player in a house or cave, and with more
+players every text that is not for all of them, to that player's GBA, and
+waits there for its key. Here nobody has a GBA to read, so every text opens on
+the TV (`textsOnTv()` in `message_manager_8037DF68.cpp`): the window of player
+p still takes player p's A, and a second box open at the same time goes above
+the first. The votes on the results screen (3 and 4 players) are boxes there
+too, one row per player, and the results screen draws the text windows for it.
+When the last joiner leaves, player 1's port goes back from a GBA to a pad
+(`coop_game.cpp`), so the cave window of the one-player game is back.
+
+### Skipping and fast-forward
+
+- **The opening** (stage 8-3, on a new file): START held for 60 reads on any
+  pad ends it the way its own last step does (`game/src/port/opening.cpp`; the
+  file counts as having seen it, the area map comes next). It is read after the
+  netplay timeline, so in a room one player's START skips it for everybody at
+  the same read. The page shows a **Skip the opening** button meanwhile
+  (`platform/web/fsa_skip.js`; one press is enough).
+- **Fast forward**: Tab held, anywhere (`?ffspeed=`, default 4 times; as fast
+  as the game and the GPU keep up); R held or the button during the opening.
+  Off in rooms and harness runs. `Module.fsaClock.setTurbo(n)` gives the extra
+  retraces, each only when the game is idle and at most three frames are waiting
+  on the GPU.
 
 ### Controllers (`fsa_pads.js`)
 
@@ -948,6 +988,6 @@ a mode: docs/NETPLAY.md (design, protocol, how to run, measurements).
    appear next to P1? (c) Leaving keeps the Link (it follows someone); should a
    leaver's Force Gems / items go anywhere? (d) Local co-op inside a netplay
    room (several people per browser) is not built.
-8. **Keyboard set B / leave keys**: `;` joins, Backspace held leaves (set A:
+8. **Keyboard set B / leave keys**: `;` held joins, Backspace held leaves (set A:
    `` ` ``). The old live keys for GBA ports 2-4 (IJKL, TFGH, arrows; fsa_gba.js)
    are off while co-op is on. Keep that?

@@ -542,6 +542,13 @@ void JFWDisplay::clearAllXfb() {
 // https://decomp.me/scratch/30tuG
 void JFWDisplay::calcCombinationRatio() {
     u32 vidInterval = JUTVideo::getVideoInterval();
+#ifdef FSA_PORT
+    // Fast forward delivers retraces back to back, and the browser's clock is
+    // coarse: two can carry the same time, and the loop below would never end.
+    if (vidInterval < 10000) {
+        vidInterval = 670000; // JUTVideo's starting value, one 60 Hz field
+    }
+#endif
     s32 unk30 = _30 * 2;
 
     s32 i = vidInterval;
