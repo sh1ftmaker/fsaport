@@ -94,6 +94,12 @@ namespace {
 struct CachedBindGroup {
   wgpu::BindGroup bindGroup;
   uint32_t lastUsedFrame = 0;
+  // The views it binds. The cache key hashes their handles, so a handle must
+  // not be reused while the entry lives. Native Dawn's bind groups hold their
+  // views; the browser's do not hold the C++ handles, and a texture made after
+  // another was freed got its handle and was drawn with the old one's bind
+  // group, a wrong picture for a frame. (fsaport change)
+  std::vector<wgpu::TextureView> views;
 };
 
 constexpr uint32_t BindGroupCacheRetainFrames = 32;
@@ -1344,9 +1350,16 @@ BindGroupRef bind_group_ref(const WGPUBindGroupDescriptor& descriptor) {
   const auto it = g_cachedBindGroups.find(id);
   if (it == g_cachedBindGroups.end()) {
     auto bg = wgpu::BindGroup::Acquire(wgpuDeviceCreateBindGroup(g_device.Get(), &descriptor));
+    std::vector<wgpu::TextureView> views;
+    for (size_t i = 0; i < descriptor.entryCount; ++i) {
+      if (descriptor.entries[i].textureView != nullptr) {
+        views.emplace_back(descriptor.entries[i].textureView);
+      }
+    }
     g_cachedBindGroups.emplace(id, CachedBindGroup{
                                        .bindGroup = std::move(bg),
                                        .lastUsedFrame = g_frameIndex,
+                                       .views = std::move(views),
                                    });
   } else {
     it->second.lastUsedFrame = g_frameIndex;

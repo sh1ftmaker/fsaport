@@ -493,8 +493,14 @@ void resolve_sampled_textures(const ShaderInfo& info) noexcept {
     const GXState::CopyTextureRef* copyRef = copyIt != g_gxState.copyTextures.end() ? &copyIt->second : nullptr;
     if (is_palette_format(obj.format())) {
       const auto tlutIdx = static_cast<size_t>(obj.tlut);
+      const GXTlutObj_* tlutPtr = nullptr;
       if (tlutIdx < g_gxState.loadedTluts.size()) {
-        const auto& tlut = g_gxState.loadedTluts[tlutIdx];
+        tlutPtr = &g_gxState.loadedTluts[tlutIdx];
+      } else if (const auto it = g_gxState.tmemTluts.find(static_cast<u32>(tlutIdx)); it != g_gxState.tmemTluts.end()) {
+        tlutPtr = &it->second; // loaded by a display list (fsaport change)
+      }
+      if (tlutPtr != nullptr) {
+        const auto& tlut = *tlutPtr;
         if (tlut.data != nullptr) {
           if (copyRef != nullptr) {
             handle = resolve_dynamic_palette_texture(obj, *copyRef, tlut);
@@ -1029,6 +1035,7 @@ void shutdown() noexcept {
   s_tlutObjectCaches.clear();
   g_gxState.loadedTextures.fill({});
   g_gxState.loadedTluts.fill({});
+  g_gxState.tmemTluts.clear();
   clear_copy_texture_cache();
 }
 } // namespace aurora::gx

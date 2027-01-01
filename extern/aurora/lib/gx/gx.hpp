@@ -321,6 +321,8 @@ struct GXState {
   std::array<gfx::TextureBind, MaxTextures> textures;
   std::array<GXTexObj_, MaxTextures> loadedTextures;
   std::array<GXTlutObj_, MaxTluts> loadedTluts;
+  // Palettes a display list loads itself (J3D's material lists), by TMEM offset (fsaport change)
+  absl::flat_hash_map<u32, GXTlutObj_> tmemTluts;
   AuroraViewportPolicy viewportPolicy = AURORA_VIEWPORT_FIT;
   // fsaport change: when > 0, logical (EFB) coordinates map to a box of this
   // display aspect centred in the render target (pillarbox) instead of being

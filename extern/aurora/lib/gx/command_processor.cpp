@@ -511,7 +511,12 @@ static void handle_bp(u32 value, bool bigEndian) {
     g_gxState.bpRegCache[0xFE] = 0x00FFFFFF;
     const u32 merged = (g_gxState.bpRegCache[regId] & ~ssMask) | (value & ssMask);
     value = (regId << 24) | (merged & 0x00FFFFFF);
-    if (g_gxState.bpRegCache[regId] == value) return;
+    // The palette registers always run (fsaport change): 0x65 loads the palette
+    // 0x64 points at, which may be another one under the same value, and the
+    // texture's palette (0x98-0x9B, 0xB8-0xBB) is also set without its register
+    // by GX_LOAD_AURORA_TEXOBJ.
+    const bool isTlutReg = regId == 0x65 || (regId >= 0x98 && regId <= 0x9B) || (regId >= 0xB8 && regId <= 0xBB);
+    if (g_gxState.bpRegCache[regId] == value && !isTlutReg) return;
     g_gxState.bpRegCache[regId] = value;
   }
 
@@ -802,6 +807,19 @@ static void handle_bp(u32 value, bool bigEndian) {
       auto& slot = g_gxState.loadedTluts[idx];
       slot.loadTlut0 = g_gxState.bpRegCache[0x64];
       slot.numEntries = static_cast<u16>(bp_get(value, 10, 10) + 1);
+    } else {
+      // A display list (J3D's material lists: J3DGDLoadTlut) loads its palette
+      // with the hardware's own values: a TMEM offset (0x380 and up for J3D,
+      // past the GXTlut numbers GXLoadTlut writes here), the count in units of
+      // 16 colours and the physical address >> 5 in 0x64. Without this the
+      // texture was drawn with the last palette GXLoadTlut had put in its slot
+      // (Cave of No Return's spike floor in Link's colours).
+      auto& slot = g_gxState.tmemTluts[idx];
+      slot.data = reinterpret_cast<const void*>(
+          OSBaseAddress + (static_cast<uintptr_t>(g_gxState.bpRegCache[0x64] & 0xFFFFFF) << 5));
+      slot.numEntries = static_cast<u16>(bp_get(value, 10, 10) * 16);
+      slot.set_no_cache(true);
+      g_gxState.stateDirty = true;
     }
     break;
   }
@@ -1124,7 +1142,14 @@ static void handle_bp(u32 value, bool bigEndian) {
         break;
       }
       case TexBpRegMapping::Kind::Tlut:
-        // TLUT region's TMEM offset
+        // TLUT region's TMEM offset; GXLoadTexObj writes the GXTlut number here
+        // and sends the rest itself, a display list (J3DGDSetTexTlut) only this:
+        // the offset its palette was loaded to and the palette's format.
+        if (const auto offset = bp_get(value, 10, 0); offset >= MaxTluts) {
+          g_gxState.tmemTluts[offset].format = static_cast<GXTlutFmt>(bp_get(value, 2, 10));
+          slot.tlut = static_cast<GXTlut>(offset);
+          slot.texObjId = 0; // the image with this palette is not one GXInitTexObj made
+        }
         break;
       case TexBpRegMapping::Kind::Image1:
       case TexBpRegMapping::Kind::Image2:
