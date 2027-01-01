@@ -44,6 +44,20 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 #sheet { position: relative; overflow: hidden; margin: auto; flex: none; background: repeating-conic-gradient(#171a22 0 25%, #11141a 0 50%) 0 0 / 16px 16px; }
 #sheet canvas { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
 #over { touch-action: none; cursor: crosshair; }
+#strip { display: flex; align-items: center; gap: 10px; padding: 8px 10px 0; }
+#screens { display: flex; gap: 6px; overflow-x: auto; min-width: 0; }
+#screens .shot { flex: none; width: 92px; }
+#stripbuttons { display: grid; gap: 6px; flex: none; }
+.shot { display: grid; gap: 2px; align-content: start; padding: 4px; text-align: left; font-size: 12px; }
+.shot canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; background: #08090d; }
+.shot small { color: var(--muted); font-size: 11px; line-height: 1.25; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 46vh; overflow: auto; margin-bottom: 10px; }
+#gbanote { margin: 0 0 8px; }
+#newgba { width: 640px; }
+#game { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: #000; }
+#game .row { margin: 0; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--hair); }
+#playframe { flex: 1; min-height: 0; }
+#playframe iframe { width: 100%; height: 100%; border: 0; display: block; }
 #status { padding: 5px 12px; min-height: 30px; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--hair); }
@@ -99,6 +113,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
   aside { border-left: 0; border-top: 1px solid var(--hair); }
   #status { display: none; }
+  #strip { padding: 4px 6px; gap: 6px; }
+  #screens .shot { width: 62px; font-size: 11px; }
+  #gametitle, #gamenote { display: none; }
   #tools { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
   #tools > * { flex: none; }
   #show > div { position: fixed; top: 100px; left: 12px; }

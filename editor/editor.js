@@ -3,18 +3,22 @@
 // step {kind, room, layer, before, after} that put() can apply either way,
 // which is all undo needs.
 import { openDisc } from './disc.js';
+import { idText, idNumber, target, aimed, spotOf, canAim, warp } from './links.js';
+import { slotOf, showGame, closeGame } from './play.js';
 
 const $ = (id) => document.getElementById(id);
 const TILE = 16, SIDE = 32, ROOM = TILE * SIDE, TV_ROWS = 24;
 
 let api, defs;
-let disc = null, stagePath = '';
+let disc = null;
 const S = {
   name: '', shadow: false, cols: 10, rows: 10,
   room: -1, screen: 0, level: 0, single: false, cell: null,
   tab: 'map', tool: 'paint', hand: false, grid: false, zoom: 0,
   brush: { w: 1, h: 1, tiles: [1] },
   actors: [], picked: -1, placing: null,
+  aim: null, // a click in the room chooses a spot: {text, screen, done(half)}
+  view: null, flash: null,
   undo: [], redo: [], saved: null,
 };
 
@@ -38,8 +42,6 @@ function toast(text, ms = 5000) {
 const firstLine = (e) => String((e && e.message) || e).split('\n')[0];
 const lowerKeys = (o) => (Array.isArray(o) ? o.map(lowerKeys)
   : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), lowerKeys(v)])) : o);
-const idText = (id) => String.fromCharCode(id & 255, (id >>> 8) & 255, (id >>> 16) & 255, id >>> 24);
-const idNumber = (t) => (t.charCodeAt(0) | t.charCodeAt(1) << 8 | t.charCodeAt(2) << 16 | t.charCodeAt(3) << 24) >>> 0;
 const actorName = (id) => defs.actors[idText(id)]?.name || 'Unknown actor';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -80,7 +82,7 @@ async function useDisc(file) {
   const graphics = found.paths.find((p) => /^GC4Sword[^/]*\/data\.arc$/i.test(p));
   if (!graphics) throw new Error('This is not a Four Swords Adventures disc image.');
   api.LoadGraphics(await found.read(graphics));
-  disc = found;
+  disc = Object.assign(found, { file });
   $('curtain').hidden = true;
   $('stagebtn').disabled = false;
   const folder = graphics.replace(/data\.arc$/i, 'Boss');
@@ -138,7 +140,6 @@ function listStages() {
         if (!mayDrop()) return;
         try {
           openStage(s.name, await disc.read(s.path));
-          stagePath = s.path;
           $('stages').close();
         } catch (e) { toast(`${s.name} could not be opened: ${firstLine(e)}`, 9000); }
       },
@@ -154,10 +155,12 @@ const mayDrop = () => !isDirty() || confirm('The open stage has changes you have
 function openStage(name, bytes) {
   api.OpenStage(bytes);
   const [, shadow, cols, rows] = api.StageInfo();
-  Object.assign(S, { name, shadow: !!shadow, cols, rows, room: -1, screen: 0, level: 0, single: false, undo: [], redo: [], saved: null, picked: -1, placing: null });
+  Object.assign(S, { name, shadow: !!shadow, cols, rows, room: -1, screen: 0, level: 0, single: false, undo: [], redo: [], saved: null, picked: -1, placing: null, aim: null });
   thumbs.clear();
+  infos.clear();
+  touched.clear();
   tilesets.clear();
-  $('save').disabled = false;
+  $('save').disabled = $('play').disabled = false;
   const cells = api.GetCells(false), p = api.GetProperties(false, 0);
   let at = S.shadow ? cells.findIndex((r) => r >= 0) : p[1] * cols + p[0];
   if (!(cells[at] >= 0)) at = cells.findIndex((r) => r >= 0);
@@ -172,7 +175,7 @@ function save() {
     download(new Blob([bytes], { type: 'application/octet-stream' }), `${S.name}.arc`);
     S.saved = S.undo.at(-1) || null;
     showTitle();
-    toast(`${S.name}.arc saved. "About" explains how to play it in Dolphin.`, 7000);
+    toast(`${S.name}.arc saved. Play tests it here; "About" explains how to use it in Dolphin.`, 7000);
   } catch (e) { toast(`Saving failed: ${firstLine(e)}`, 9000); }
 }
 
@@ -196,6 +199,8 @@ const roomState = (room) => (api.GetRooms().includes(room)
   ? { tiles: Array.from({ length: 16 }, (_, l) => api.GetTiles(room, l)), actors: api.GetActors(room) } : null);
 
 function put({ kind, room, layer }, value) {
+  if (kind === 'tiles') touched.add(`${room}/${layer & 7}`);
+  if (kind === 'map') { thumbs.clear(); tilesets.clear(); } else { infos.delete(room); for (let n = 0; n < 8; n++) thumbs.delete(`${room}/${n}`); }
   if (kind === 'tiles') api.SetTiles(room, layer, value);
   if (kind === 'actors') api.SetActors(room, value);
   if (kind === 'map') {
@@ -221,7 +226,7 @@ function change(steps) {
   S.undo.push(steps);
   S.redo = [];
   if (S.undo.length > 500) S.undo.shift();
-  refresh(steps);
+  refresh();
 }
 function changeMap(edit) {
   const before = mapState(), after = structuredClone(before);
@@ -238,16 +243,16 @@ function step(from, to, side) {
   const rooms = api.GetRooms();
   if (where && where.room !== S.room) openRoom(where.room);
   else if (!rooms.includes(S.room)) openRoom(rooms[0] ?? -1);
-  refresh(steps);
+  refresh();
+  const tiles = steps.find((s) => s.kind === 'tiles'), n = tiles ? tiles.layer & 7 : S.screen;
+  if (S.room >= 0) setScreen(infoOf(S.room).screens[n].used ? n : 0);
 }
 const undo = () => { if (!stroke) step(S.undo, S.redo, 'before'); };
 const redo = () => { if (!stroke) step(S.redo, S.undo, 'after'); };
 
-function refresh(steps) {
-  for (const s of steps) {
-    if (s.kind === 'map') { thumbs.clear(); tilesets.clear(); } else thumbs.delete(s.room);
-  }
+function refresh() {
   if (S.room >= 0) readActors();
+  if (S.room >= 0) showScreens();
   showTitle();
   showPanels();
   drawSoon();
@@ -297,20 +302,371 @@ function draw() {
   } catch (e) { toast(`This room could not be drawn: ${firstLine(e)}`, 9000); }
 }
 
-function thumb(room) {
-  if (thumbs.has(room)) return thumbs.get(room);
-  const set = tilesetOf(room, false), ground = api.GetTiles(room, 0), above = api.GetTiles(room, 8);
-  const big = make('canvas', { width: ROOM, height: TV_ROWS * TILE }), ctx = big.getContext('2d');
-  for (let i = 0; i < SIDE * TV_ROWS; i++) {
-    const x = (i % SIDE) * TILE, y = ((i / SIDE) | 0) * TILE;
-    drawTile(ctx, set, ground[i], x, y);
-    if (above[i]) drawTile(ctx, set, above[i], x, y);
+/** A small picture of one screen of a room; of a GBA screen, the part in use. */
+function thumb(room, screen = 0) {
+  const key = `${room}/${screen}`;
+  if (thumbs.has(key)) return thumbs.get(key);
+  const set = tilesetOf(room, screen > 0), ground = api.GetTiles(room, screen), above = api.GetTiles(room, screen + 8);
+  const box = screen ? infoOf(room).screens[screen].box : { x: 0, y: 0, w: SIDE, h: TV_ROWS };
+  const big = make('canvas', { width: box.w * TILE, height: box.h * TILE }), ctx = big.getContext('2d');
+  for (let y = 0; y < box.h; y++) {
+    for (let x = 0; x < box.w; x++) {
+      const i = (box.y + y) * SIDE + box.x + x;
+      drawTile(ctx, set, ground[i], x * TILE, y * TILE);
+      if (above[i]) drawTile(ctx, set, above[i], x * TILE, y * TILE);
+    }
   }
-  const small = make('canvas', { width: 96, height: 72 }), sctx = small.getContext('2d');
+  const small = make('canvas', { width: 128, height: 96 }), sctx = small.getContext('2d'), k = Math.min(128 / big.width, 96 / big.height);
   sctx.imageSmoothingQuality = 'high';
-  sctx.drawImage(big, 0, 0, 96, 72);
-  thumbs.set(room, small);
+  sctx.drawImage(big, (128 - big.width * k) / 2, (96 - big.height * k) / 2, big.width * k, big.height * k);
+  thumbs.set(key, small);
   return small;
+}
+/** A copy to put in the page: one canvas can only be in one place. */
+function thumbCopy(room, screen) {
+  const c = make('canvas', { width: 128, height: 96 });
+  c.getContext('2d').drawImage(thumb(room, screen), 0, 0);
+  return c;
+}
+
+// ------------------------------------------- GBA screens and the ways between
+
+const infos = new Map();
+const touched = new Set(); // the screens changed since the stage was opened
+const screenName = (n) => (n ? `GBA ${n}` : 'TV');
+
+function actorsOf(room) {
+  const list = api.GetActors(room), out = [];
+  for (let i = 0; i < list.length; i += 5) out.push({ id: list[i], layer: list[i + 1], x: list[i + 2], y: list[i + 3], v: list[i + 4] });
+  return out;
+}
+/** {links: [{i, a, to, x, y, twoWay}], screens: [{used, actors, into, box}]} of a room. */
+function infoOf(room) {
+  if (infos.has(room)) return infos.get(room);
+  const actors = actorsOf(room);
+  const links = actors.flatMap((a, i) => { const t = target(a); return t ? [{ i, a, ...t }] : []; });
+  const screens = Array.from({ length: 8 }, (_, n) => {
+    const ground = api.GetTiles(room, n), above = api.GetTiles(room, n + 8), kinds = new Set();
+    let x0 = SIDE, x1 = -1, y0 = SIDE, y1 = -1, count = 0;
+    for (let i = 0; i < SIDE * SIDE; i++) {
+      if (!ground[i] && !above[i]) continue;
+      kinds.add(ground[i] * 1024 + above[i]);
+      count++;
+      x0 = Math.min(x0, i % SIDE); x1 = Math.max(x1, i % SIDE); y0 = Math.min(y0, i >> 5); y1 = Math.max(y1, i >> 5);
+    }
+    const into = links.filter((l) => l.to === n && l.a.layer !== n), own = actors.filter((a) => a.layer === n).length;
+    const box = x1 < 0 ? { x: 0, y: 0, w: 15, h: 10 } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    // Many rooms have GBA screens that nothing uses: one tile or two all over,
+    // or a few left in a corner.
+    const drawn = kinds.size > 3 || (kinds.size > 1 && count > 40 && count < 640) || (count > 0 && touched.has(`${room}/${n}`));
+    return { used: !n || drawn || own > 0 || into.length > 0, actors: own, into, box };
+  });
+  const info = { links, screens };
+  infos.set(room, info);
+  return info;
+}
+const gbaScreens = (room) => infoOf(room).screens.flatMap((s, n) => (n && s.used ? [n] : []));
+
+// Warp kinds in a word; the actor's form has the full names.
+const KINDS = [['Stairs', 0, 1, 2, 3], ['Hole', 4, 9, 0x20, 0x24, 0x28], ['Magic circle', 6], ['Fall', 7, 8], ['Whirlpool', 14], ['Water', 15],
+  ['Door', 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x23]];
+const linkName = (a) => (idText(a.id) === 'WARP' ? KINDS.find(([, ...k]) => k.includes(a.v & 127))?.[0] || 'Warp' : actorName(a.id));
+/** In words, how players get to screen n of a room. */
+function howIn(room, n) {
+  const { into } = infoOf(room).screens[n];
+  if (into.length) {
+    const from = into.find((l) => !l.a.layer) || into[0];
+    return `${linkName(from.a)} from ${from.a.layer ? screenName(from.a.layer) : 'the TV'}`;
+  }
+  // A screen can go on in the next room, as the Shadow World does.
+  for (const single of S.shadow ? [false] : [S.single, !S.single]) {
+    const cells = api.GetCells(single), at = cells.indexOf(room), x = at % S.cols;
+    if (at < 0) continue;
+    for (const [i, ok] of [[at - 1, x > 0], [at + 1, x < S.cols - 1], [at - S.cols, true], [at + S.cols, true]]) {
+      const next = cells[i];
+      if (ok && next >= 0 && next !== room && api.GetRooms().includes(next) && infoOf(next).screens[n].used) return `Beside ${screenName(n)} of room ${next}`;
+    }
+  }
+  return 'No way in found';
+}
+
+/** Opens the other end of a link. back: from where it arrives to where it starts. */
+function follow(l, back) {
+  const to = back ? { n: l.a.layer, ...spotOf(l.a) } : { n: l.to, x: l.x, y: l.y };
+  setScreen(to.n);
+  if (back && S.tab === 'actors') pick(l.i);
+  showSpot(to.x, to.y);
+}
+/** Scrolls to a spot (half tiles) and rings it for a moment. */
+function showSpot(x, y) {
+  const box = $('scroll'), z = scale() * 8, far = (at, from, size) => at < from + 30 || at > from + size - 30;
+  if (far(x * z, box.scrollLeft, box.clientWidth)) box.scrollLeft = x * z - box.clientWidth / 2;
+  if (far(y * z, box.scrollTop, box.clientHeight)) box.scrollTop = y * z - box.clientHeight / 2;
+  clearTimeout(S.flash?.timer);
+  S.flash = { x, y, timer: setTimeout(() => { S.flash = null; drawOver(); }, 1800) };
+  drawOver();
+}
+
+// The marks of the links, and what a click on them does.
+let hits = [];
+function drawLinks(c, z) {
+  hits = [];
+  if (S.tab === 'tiles' || !$('links').checked || S.room < 0) return;
+  const { links } = infoOf(S.room), spots = new Map();
+  c.font = `600 ${11 / z}px system-ui`;
+  c.textBaseline = 'middle';
+  const pill = (x, y, text, color, hit) => {
+    const w = c.measureText(text).width + 12 / z, h = 18 / z, limit = rowsShown() * TILE;
+    const left = Math.max(1 / z, Math.min(ROOM - w - 1 / z, x - w / 2)), top = y - 28 / z > 0 ? y - 28 / z : Math.min(limit - h, y + 10 / z);
+    c.fillStyle = color;
+    c.beginPath();
+    c.roundRect(left, top, w, h, 9 / z);
+    c.fill();
+    c.fillStyle = '#08111d';
+    c.fillText(text, left + 6 / z, top + h / 2);
+    hits.push({ x: left, y: top, w, h, ...hit });
+  };
+  for (const l of links) {
+    if (l.to === l.a.layer) {
+      if (l.a.layer !== S.screen) continue;
+      c.strokeStyle = 'rgba(127,224,138,.7)';
+      c.lineWidth = 2 / z;
+      c.setLineDash([6 / z, 5 / z]);
+      c.beginPath(); c.moveTo(spotOf(l.a).x * 8, spotOf(l.a).y * 8); c.lineTo(l.x * 8, l.y * 8); c.stroke();
+      c.setLineDash([]);
+      continue;
+    }
+    // Doors are often several warps side by side: one mark for each group.
+    for (const back of [false, true]) {
+      if ((back ? l.to : l.a.layer) !== S.screen) continue;
+      const here = back ? l : spotOf(l.a), there = back ? l.a.layer : l.to;
+      const near = [...spots.values()].find((s) => s.back === back && s.there === there && Math.hypot(s.x - here.x, s.y - here.y) < 6);
+      if (!near) spots.set(`${back}${l.i}`, { back, there, x: here.x, y: here.y, l });
+    }
+  }
+  for (const s of spots.values()) {
+    const x = s.x * 8, y = s.y * 8;
+    if (s.back) {
+      c.strokeStyle = '#ffb05c';
+      c.lineWidth = 2.5 / z;
+      c.beginPath(); c.arc(x, y, 7 / z, 0, 7); c.stroke();
+      if (S.tab === 'actors') hits.push({ x: x - 9 / z, y: y - 9 / z, w: 18 / z, h: 18 / z, l: s.l, back: true, grip: true });
+    }
+    pill(x, y, s.back ? `from ${screenName(s.there)}` : `to ${screenName(s.there)}`, s.back ? '#ffb05c' : '#7fe08a', { l: s.l, back: s.back });
+  }
+}
+const hitAt = (at) => hits.find((h) => at.x >= h.x && at.x <= h.x + h.w && at.y >= h.y && at.y <= h.y + h.h);
+
+// Choosing a spot with a click, for a new GBA room or a link's other end.
+function startAim(aim) {
+  S.aim = aim;
+  S.placing = null;
+  toast(aim.text, 1e6);
+  showStatus();
+  drawOver();
+}
+function stopAim() {
+  if (!S.aim) return;
+  S.aim = null;
+  $('toast').hidden = true;
+  showStatus();
+  drawOver();
+}
+function aimLink(i) {
+  const room = S.room, a = { ...S.actors[i] };
+  startAim({
+    text: 'Open the screen it should lead to, then click the spot where players arrive. Escape cancels.',
+    done(half) {
+      if (S.room !== room || !same(S.actors[i], a)) { toast('The room changed meanwhile. Choose the actor again.'); return; }
+      const to = S.screen;
+      editActors(() => { S.actors[i].v = aimed(a, to, half.x, half.y); });
+      showSpot(half.x, half.y);
+      toast(`${linkName(a)} now leads to ${screenName(to)}.`, 3000);
+    },
+  });
+}
+
+/** {floor, wall} of a plain GBA room: from a room of the stage seen from above,
+ *  else from the TV screens. */
+function plainTiles() {
+  const common = (screens, want) => {
+    const count = new Map();
+    for (const [room, n] of screens) {
+      for (const t of api.GetTiles(room, n)) if (t && !defs.tileproperties[t]?.interaction && want(t)) count.set(t, (count.get(t) || 0) + 1);
+    }
+    return [...count].sort((x, y) => y[1] - x[1])[0]?.[0];
+  };
+  const solid = (t) => defs.tileproperties[t]?.collision === 'Solid', tv = api.GetRooms().map((r) => [r, 0]);
+  for (const from of [...models().filter((m) => m.doors[0].twoWay).map((m) => [[m.room, m.n]]), tv]) {
+    const floor = common(from, walkable), wall = common(from, solid);
+    if (floor && wall) return { floor, wall };
+  }
+  return { floor: 0, wall: 0 };
+}
+/** 15 x 10 tiles, what a GBA shows at once, with a wall around them. */
+function plainRoom() {
+  const { floor, wall } = plainTiles();
+  return Array.from({ length: SIDE * SIDE }, (_, i) => {
+    const x = i % SIDE, y = i >> 5;
+    return x > 14 || y > 9 ? 0 : x && y && x < 14 && y < 9 ? floor : wall;
+  });
+}
+const walkable = (t) => { const p = defs.tileproperties[t] || {}; return (p.collision || 'None') === 'None' && (p.surface || 'None') === 'None'; };
+
+/** The GBA rooms of the stage a new one can be copied from: those with a warp from the TV. */
+const models = () => api.GetRooms().flatMap((room) => gbaScreens(room).flatMap((n) => {
+  const doors = infoOf(room).screens[n].into.filter((l) => !l.a.layer && idText(l.a.id) === 'WARP');
+  doors.sort((a, b) => ((b.a.v & 127) === 0x19) - ((a.a.v & 127) === 0x19));
+  return doors.length ? [{ room, n, doors: doors.filter((l) => Math.hypot(l.a.x - doors[0].a.x, l.a.y - doors[0].a.y) <= 8) }] : [];
+}));
+
+function askNewGba() {
+  const { screens } = infoOf(S.room);
+  if (screens.every((s) => s.used)) { toast('All seven GBA screens of this room are in use. Delete one first, or use another room.'); return; }
+  let model = null;
+  const choose = (m) => {
+    model = m;
+    for (const b of $('models').children) b.setAttribute('aria-pressed', String(b.model === m));
+    $('entrancerow').hidden = !!m;
+  };
+  const card = (m, picture, text) => Object.assign(make('button', { className: 'shot', onclick: () => choose(m) }, picture, make('span', { textContent: text })), { model: m });
+  const plain = make('canvas', { width: 128, height: 96 }), pc = plain.getContext('2d'), set = tilesetOf(S.room, true);
+  pc.scale(128 / (15 * TILE), 128 / (15 * TILE));
+  plainRoom().forEach((t, i) => { if (t) drawTile(pc, set, t, (i % SIDE) * TILE, (i >> 5) * TILE); });
+  $('models').replaceChildren(card(null, plain, 'A plain room'),
+    ...models().map((m) => card(m, thumbCopy(m.room, m.n), `Like room ${m.room}, ${screenName(m.n)}`)));
+  choose(null);
+  $('newgbago').onclick = () => {
+    $('newgba').close();
+    const room = S.room, entrance = $('entrance').value;
+    if (S.screen) setScreen(0);
+    startAim({
+      text: 'Click the spot on the TV where players go in. Escape cancels.', screen: 0,
+      done(half) { if (S.room === room) addGba(model, entrance, half); },
+    });
+  };
+  $('newgba').showModal();
+}
+
+function addGba(model, entrance, at) {
+  const room = S.room, n = infoOf(room).screens.findIndex((s) => !s.used), before = api.GetActors(room), actors = S.actors.map((a) => ({ ...a }));
+  let ground, above = new Array(SIDE * SIDE).fill(0), arrive, dropped = 0;
+  if (model) {
+    ground = api.GetTiles(model.room, model.n);
+    above = api.GetTiles(model.room, model.n + 8);
+    const door = model.doors[0], dx = at.x - spotOf(door.a).x, dy = at.y - spotOf(door.a).y, keep = (v, max) => Math.max(0, Math.min(max, v));
+    for (const a of actorsOf(model.room).filter((b) => b.layer === model.n)) {
+      const t = target(a);
+      a.layer = n;
+      if (t && t.to === model.n) a.v = aimed(a, n, t.x, t.y);
+      // The ways out lead to the new entrance, as far from it as before.
+      else if (t && !t.to) a.v = aimed(a, 0, keep(t.x + dx, 63), keep(t.y + dy, 47));
+      else if (t) { dropped++; continue; }
+      actors.push(a);
+    }
+    for (const l of model.doors) {
+      const a = { ...l.a, x: keep(l.a.x + dx, 63), y: keep(l.a.y + dy, 47) };
+      // Open from the start: the switch that opened the original is in its own room.
+      a.v = (aimed(a, n, l.x, l.y) & 0x07ffffff) >>> 0;
+      actors.push(a);
+    }
+    arrive = door;
+  } else {
+    ground = plainRoom();
+    const make1 = { up: () => [warp(0x19, 0, at.x, at.y, n, 15, 16)], down: () => [warp(0x1a, 0, at.x, at.y, n, 15, 4)],
+      hole: () => [warp(4, 0, at.x, at.y, n, 15, 11), warp(3, n, 15, 4, 0, at.x, Math.min(46, at.y + 5))] }[entrance]();
+    actors.push(...make1);
+    arrive = target(make1[0]);
+  }
+  change([
+    { kind: 'tiles', room, layer: n, before: api.GetTiles(room, n), after: ground },
+    { kind: 'tiles', room, layer: n + 8, before: api.GetTiles(room, n + 8), after: above },
+    { kind: 'actors', room, before, after: flat(actors) },
+  ]);
+  setScreen(n);
+  showSpot(arrive.x, arrive.y);
+  toast(`${screenName(n)} of room ${room} is ready. The orange ring is where players arrive.${model?.doors.length > 1 ? ` It has ${model.doors.length} entrances on the TV, as far apart as in the original.` : ''}${dropped ? ' Its ways to other GBA screens were left out.' : ''}`, 9000);
+}
+
+function deleteGba() {
+  const room = S.room, n = S.screen, none = new Array(SIDE * SIDE).fill(0), links = new Set(infoOf(room).links.filter((l) => l.to === n).map((l) => l.i));
+  if (!n) return;
+  const before = api.GetActors(room), after = flat(S.actors.filter((a, i) => a.layer !== n && !links.has(i)));
+  change([n, n + 8].map((layer) => ({ kind: 'tiles', room, layer, before: api.GetTiles(room, layer), after: none })).concat({ kind: 'actors', room, before, after }));
+  setScreen(0);
+  toast(`${screenName(n)} of room ${room} and the ways into it are deleted. Undo brings them back.`);
+}
+
+// -------------------------------------------------------------- playing it
+
+const inGame = () => !$('game').hidden;
+/** The cell to start in, on the map one player uses if the room is there. */
+function startCell() {
+  for (const single of [true, false]) {
+    const cells = api.GetCells(single);
+    if (S.cell && single === S.single && cells[S.cell.y * S.cols + S.cell.x] === S.room) return { single, ...S.cell };
+    const at = cells.indexOf(S.room);
+    if (at >= 0) return { single, x: at % S.cols, y: (at / S.cols) | 0 };
+  }
+  const at = api.GetCells(true).indexOf(-1);
+  return at < 0 ? null : { single: true, x: at % S.cols, y: (at / S.cols) | 0 };
+}
+/** The open room's actors for a test of it, or [] to leave them as they are.
+ *  Players always start on the TV. To begin in the open GBA room they start on
+ *  a hole that leads there, in a corner away from the room's own ways. */
+function startActors() {
+  const isStart = (a) => idText(a.id) === 'PLAS', { links, screens } = infoOf(S.room);
+  if (!S.screen && S.actors.some((a) => isStart(a) && !a.layer)) return [];
+  const free = (n, rows) => {
+    const ground = api.GetTiles(S.room, n), spots = [];
+    for (let ty = 1; ty < rows - 1; ty++) {
+      for (let tx = 1; tx < SIDE - 1; tx++) if (ground[ty * SIDE + tx] && walkable(ground[ty * SIDE + tx])) spots.push({ x: tx * 2 + 1, y: ty * 2 + 1 });
+    }
+    return spots;
+  };
+  const nearest = (spots, x, y) => spots.reduce((a, b) => (a && Math.hypot(a.x - x, a.y - y) <= Math.hypot(b.x - x, b.y - y) ? a : b), null);
+  // Where things on the TV send players, or players arrive.
+  const busy = links.flatMap((l) => [...(l.a.layer ? [] : [spotOf(l.a)]), ...(l.to ? [] : [l])]), room = free(0, TV_ROWS);
+  const calm = (p) => Math.min(99, ...busy.map((b) => Math.hypot(b.x - p.x, b.y - p.y)));
+  const at = S.screen ? room.reduce((a, b) => (a && calm(a) >= calm(b) ? a : b), null) : nearest(room.filter((p) => calm(p) > 4), 32, 24) || room[0];
+  if (!at) return [];
+  const actors = [...S.actors.filter((a) => !isStart(a)), ...[0, 1, 2, 3].map((color) => ({ id: idNumber('PLAS'), layer: 0, x: at.x, y: at.y, v: color }))];
+  if (S.screen) {
+    const { into, box } = screens[S.screen];
+    const to = into.find((l) => !l.a.layer) || into[0] || nearest(free(S.screen, SIDE), box.x * 2 + box.w, box.y * 2 + box.h) || { x: 16, y: 16 };
+    // The four Links stand in a row around the spot; the hole only takes the first.
+    for (let d = -5; d < 6; d++) actors.push(warp(4, 0, Math.max(1, Math.min(63, at.x + d)), at.y, S.screen, to.x, to.y));
+  }
+  return flat(actors);
+}
+function play(fromStart) {
+  if (!disc) { toast('To play here, open your disc image first (Stages, then Open a file). A stage file alone is not enough.', 9000); return; }
+  const folder = disc.paths.find((p) => /\/Boss\/boss010\.arc$/i.test(p))?.replace(/boss010\.arc$/i, '');
+  const own = api.StageInfo()[0], { index, jump } = S.shadow ? { index: own, jump: null } : slotOf(own);
+  const number3 = String(index).padStart(3, '0');
+  let spot = null, actors = [];
+  if (!S.shadow) {
+    const p = api.GetProperties(true, 0);
+    spot = fromStart ? { single: true, x: p[0], y: p[1], room: api.GetCells(true)[p[1] * S.cols + p[0]] } : S.room >= 0 && startCell();
+    if (!spot) { toast('This room cannot be played: the map has no free cell for it.'); return; }
+    if (fromStart && !(spot.room >= 0)) { toast('The single-player map has no room where players start.'); return; }
+    spot.room ??= S.room;
+    if (!fromStart) actors = startActors();
+  }
+  try {
+    const bytes = api.PlayCopy(index, spot?.single ?? true, spot?.x ?? 0, spot?.y ?? 0, spot?.room ?? 0, actors);
+    showGame({ disc: disc.file, path: `${folder}boss${number3}.arc`, bytes, jump });
+  } catch (e) { toast(`The stage could not be started: ${firstLine(e)}`, 9000); return; }
+  $('gametitle').textContent = S.shadow ? 'Choose Shadow Battle in the game\'s menu. It needs two players.' : `${stageTitle(S.name)}, room ${spot.room}${!fromStart && S.screen ? `, ${screenName(S.screen)}` : ''}`;
+  $('gamehere').textContent = S.room >= 0 ? `Restart in room ${S.room}${S.screen ? `, ${screenName(S.screen)}` : ''}` : 'Restart';
+  $('gamehere').hidden = $('gamestart').hidden = S.shadow;
+  $('toast').hidden = true;
+  $('game').hidden = false;
+}
+function stopGame() {
+  closeGame();
+  $('game').hidden = true;
+  $('play').focus();
 }
 
 // The layer above the picture: grid, what the TV does not show, actor marks,
@@ -321,8 +677,20 @@ let hover = null;
 const rowsShown = () => (S.screen ? SIDE : TV_ROWS);
 function scale() {
   if (S.zoom) return S.zoom;
-  const box = $('scroll');
-  return Math.max(0.5, Math.min((box.clientWidth - 24) / ROOM, (box.clientHeight - 24) / (rowsShown() * TILE)));
+  const box = $('scroll'), part = S.view || { w: SIDE, h: rowsShown() };
+  return Math.max(0.5, Math.min(4, (box.clientWidth - 24) / (part.w * TILE), (box.clientHeight - 24) / (part.h * TILE)));
+}
+/** "Fit" shows the part of a GBA screen in use, and a tile around it. */
+function fitView() {
+  S.view = null;
+  if (S.screen && S.room >= 0) {
+    const b = infoOf(S.room).screens[S.screen].box, x = Math.max(0, b.x - 1), y = Math.max(0, b.y - 1);
+    S.view = { x, y, w: Math.max(17, Math.min(SIDE, b.x + b.w + 1) - x), h: Math.max(12, Math.min(SIDE, b.y + b.h + 1) - y) };
+  }
+  drawOver();
+  if (S.zoom) return;
+  $('scroll').scrollLeft = (S.view?.x || 0) * TILE * scale();
+  $('scroll').scrollTop = (S.view?.y || 0) * TILE * scale();
 }
 function drawOver() {
   const z = scale(), dpr = window.devicePixelRatio || 1, px = ROOM * z;
@@ -353,7 +721,14 @@ function drawOver() {
     if (a && a.layer === S.screen) mark(c, a, z, '#ffd257', true);
     if (S.placing && hover) mark(c, { ...S.placing, ...hover.half }, z, '#7fe08a', true);
   }
-  if (S.tab === 'tiles' && hover && !S.hand) {
+  drawLinks(c, z);
+  for (const [spot, color] of [[S.flash, '#fff'], [S.aim && hover && (S.aim.screen ?? S.screen) === S.screen && hover.half, '#ffb05c']]) {
+    if (!spot) continue;
+    c.strokeStyle = color;
+    c.lineWidth = 3 / z;
+    c.beginPath(); c.arc(spot.x * 8, spot.y * 8, 13 / z, 0, 7); c.stroke();
+  }
+  if (S.tab === 'tiles' && hover && !S.hand && !S.aim) {
     const box = region || (S.tool === 'copy' || S.tool === 'fill'
       ? { x: hover.tx, y: hover.ty, w: 1, h: 1 } : { x: hover.tx, y: hover.ty, w: S.tool === 'erase' ? 1 : S.brush.w, h: S.tool === 'erase' ? 1 : S.brush.h });
     if (S.tool === 'paint' && !region && !stroke) {
@@ -390,11 +765,13 @@ function mark(c, a, z, color, strong) {
 const layerIndex = () => S.screen + S.level;
 
 function openRoom(room) {
+  if (room !== S.room) stopAim();
   S.room = room;
   S.picked = -1;
   S.placing = null;
   if (room >= 0) {
     readActors();
+    if (!infoOf(room).screens[S.screen].used) S.screen = 0;
     const cells = api.GetCells(S.single), here = S.cell ? cells[S.cell.y * S.cols + S.cell.x] : -1;
     if (here !== room) {
       const at = cells.indexOf(room);
@@ -404,34 +781,39 @@ function openRoom(room) {
   showScreens();
   showTitle();
   showPanels();
+  fitView();
   drawSoon();
 }
 
 function readActors() {
-  const old = S.actors[S.picked], flat = api.GetActors(S.room);
-  S.actors = [];
-  for (let i = 0; i < flat.length; i += 5) S.actors.push({ id: flat[i], layer: flat[i + 1], x: flat[i + 2], y: flat[i + 3], v: flat[i + 4] });
+  const old = S.actors[S.picked];
+  S.actors = actorsOf(S.room);
   S.picked = old ? S.actors.findIndex((a) => same(a, old)) : -1;
 }
 
+/** The strip under the room: the TV and the GBA screens in use. */
 function showScreens() {
-  const list = [];
-  for (let n = 0; n < 8; n++) {
-    let used = false;
-    if (S.room >= 0) used = S.actors.some((a) => a.layer === n) || [n, n + 8].some((l) => api.GetTiles(S.room, l).some((t) => t));
-    list.push(make('option', { value: n, textContent: `${n ? `${n}: GBA` : '0: TV'}${used ? '' : ' (empty)'}` }));
-  }
-  $('screen').replaceChildren(...list);
-  $('screen').value = S.screen;
+  const list = S.room < 0 ? [] : [0, ...new Set([...gbaScreens(S.room), ...(S.screen ? [S.screen] : [])])].sort((a, b) => a - b);
+  $('screens').replaceChildren(...list.map((n) => {
+    const empty = !infoOf(S.room).screens[n].used;
+    const b = make('button', { className: 'shot', title: n ? `${screenName(n)}: ${empty ? 'empty' : howIn(S.room, n)} (key ${n})` : 'The TV screen (key 0)', onclick: () => setScreen(n) },
+      thumbCopy(S.room, n), make('span', { textContent: screenName(n) + (empty ? ' (empty)' : '') }));
+    b.dataset.screen = n;
+    b.setAttribute('aria-pressed', String(n === S.screen));
+    return b;
+  }));
+  $('gbanew').hidden = S.room < 0;
+  $('gbadel').hidden = !S.screen;
+  $('gbadel').textContent = `Delete ${screenName(S.screen)}`;
   press('level', 'level', S.level);
 }
 
-function setScreen(n) { S.screen = n; S.picked = -1; showScreens(); showPanels(); drawSoon(); }
+function setScreen(n) { S.screen = n; S.picked = -1; showScreens(); showPanels(); fitView(); drawSoon(); $('screens').querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 function setLevel(n) { S.level = n; press('level', 'level', n); showPanels(); drawSoon(); }
 function setZoom(d) {
   const steps = [0.5, 1, 1.5, 2, 3, 4], now = scale();
   S.zoom = !d ? 0 : d > 0 ? steps.find((s) => s > now + .01) || 4 : steps.findLast((s) => s < now - .01) || 0.5;
-  drawOver();
+  if (d) drawOver(); else fitView();
 }
 function setHand(on) { S.hand = on; $('hand').setAttribute('aria-pressed', String(on)); over.style.cursor = on ? 'grab' : ''; drawOver(); }
 
@@ -493,6 +875,13 @@ over.addEventListener('pointerdown', (e) => {
   over.setPointerCapture(e.pointerId);
   if (S.hand || e.button === 1) {
     pan = { x: e.clientX, y: e.clientY, left: $('scroll').scrollLeft, top: $('scroll').scrollTop };
+  } else if (S.aim) {
+    if (e.button) return;
+    if ((S.aim.screen ?? S.screen) !== S.screen) { setScreen(S.aim.screen); return; }
+    const { done } = S.aim;
+    stopAim();
+    done(at.half);
+    return;
   } else if (S.tab === 'tiles') {
     if (e.button === 2 || S.tool === 'copy') region = { from: at, ...boxOf(at, at) };
     else {
@@ -500,6 +889,11 @@ over.addEventListener('pointerdown', (e) => {
       stroke = { at, last: at, layer, before, tiles: [...before], other: api.GetTiles(S.room, S.level ? S.screen : S.screen + 8) };
       if (S.tool === 'fill') { fill(at); endStroke(); } else paintAt(at.tx, at.ty);
     }
+  } else if (!e.button && !S.placing && hitAt(at)) {
+    const h = hitAt(at);
+    if (h.grip) drag = { from: at, link: h.l, start: { ...S.actors[h.l.i] }, before: api.GetActors(S.room) };
+    else follow(h.l, h.back);
+    return;
   } else if (S.tab === 'actors' && e.button === 0) {
     if (S.placing) { addActor({ ...S.placing, layer: S.screen, ...at.half }); if (!e.shiftKey) S.placing = null; $('toast').hidden = true; showStatus(); return; }
     let best = -1, near = 14 / Math.min(1, scale());
@@ -527,11 +921,16 @@ over.addEventListener('pointermove', (e) => {
     for (let i = 1; i <= n; i++) paintAt(Math.round(last.tx + (at.tx - last.tx) * i / n), Math.round(last.ty + (at.ty - last.ty) * i / n));
     stroke.last = at;
   }
-  if (drag) {
+  if (drag?.link) {
+    const { link: l, start } = drag, move = (v, d) => Math.max(0, Math.min(63, v + Math.round(d / 8)));
+    S.flash = { x: move(l.x, at.x - drag.from.x), y: move(l.y, at.y - drag.from.y) };
+    S.actors[l.i].v = aimed(start, l.to, S.flash.x, S.flash.y);
+  } else if (drag) {
     const a = S.actors[S.picked], clamp = (v) => Math.max(0, Math.min(63, v));
     a.x = clamp(drag.start.x + Math.round((at.x - drag.from.x) / 8));
     a.y = clamp(drag.start.y + Math.round((at.y - drag.from.y) / 8));
   }
+  over.style.cursor = S.hand ? 'grab' : !S.aim && !S.placing && !drag && hitAt(at) ? 'pointer' : '';
   showStatus();
   drawOver();
 });
@@ -543,7 +942,7 @@ function release() {
     setBrush({ w, h, tiles: Array.from({ length: w * h }, (_, i) => tiles[(y + ((i / w) | 0)) * SIDE + x + i % w]) });
     if (S.tool === 'copy' || S.tool === 'erase') setTool('paint');
   }
-  if (drag) { const { before } = drag; drag = null; commitActors(before); }
+  if (drag) { const { before, link } = drag; drag = null; if (link) S.flash = null; commitActors(before); }
   pan = null;
   drawOver();
 }
@@ -558,8 +957,11 @@ const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
 function showStatus() {
   let text = '';
   if (S.placing) text = `Click in the room to place ${actorName(S.placing.id)}. Shift keeps placing, Escape stops.`;
+  else if (S.aim) text = S.aim.text;
   else if (hover && S.room >= 0) {
-    if (S.tab === 'actors') text = `x ${hover.half.x}, y ${hover.half.y}`;
+    const h = S.tab !== 'tiles' && hitAt(hover);
+    if (h) text = h.grip ? 'Drag to move the spot where players arrive.' : `${linkName(h.l.a)}, ${screenName(h.l.a.layer)} to ${screenName(h.l.to)}${h.l.twoWay ? ' and back' : ''}. Click to see the other end.`;
+    else if (S.tab === 'actors') text = `x ${hover.half.x}, y ${hover.half.y}`;
     else {
       const t = (stroke ? stroke.tiles : api.GetTiles(S.room, layerIndex()))[hover.ty * SIDE + hover.tx];
       text = `Column ${hover.tx}, row ${hover.ty}: tile ${hex(t, 3)}, ${tileName(t)}`;
@@ -606,6 +1008,16 @@ function showMap() {
     c.fillStyle = rooms.includes(room) ? '#fff' : '#ff9c8f';
     c.fillText(room, x + 4, y + 11);
   });
+  // How many GBA rooms each room has.
+  cells.forEach((room, i) => {
+    const n = rooms.includes(room) ? gbaScreens(room).length : 0;
+    if (!n) return;
+    const x = (i % S.cols + 1) * cw - 14, y = (((i / S.cols) | 0) + 1) * ch - 14;
+    c.fillStyle = '#c9a7ff';
+    c.fillRect(x, y, 13, 13);
+    c.fillStyle = '#160d24';
+    c.fillText(n, x + 3.5, y + 10);
+  });
   const frame = (x, y, color, inset) => { c.strokeStyle = color; c.lineWidth = 2; c.strokeRect(x * cw + inset, y * ch + inset, cw - 2 * inset, ch - 2 * inset); };
   if (!S.shadow) frame(p[0], p[1], '#7fe08a', 3);
   if (S.cell) frame(S.cell.x, S.cell.y, '#ffd257', 1);
@@ -622,6 +1034,16 @@ function showMap() {
   $('roomlist').replaceChildren(...rooms.map((r) => option(r, `Room ${r}${cells.includes(r) ? '' : ' (not on this map)'}`)));
   $('roomlist').value = S.room;
   for (const b of ['roomcopy', 'roomdel']) $(b).disabled = S.room < 0;
+
+  const all = rooms.flatMap((r) => gbaScreens(r).map((n) => [r, n]));
+  $('gbahead').textContent = `GBA rooms in this stage (${all.length})`;
+  $('gbanote').textContent = all.length ? 'The purple numbers on the map count them for each room.' : 'This stage has none yet. "New GBA room" under the room adds one.';
+  $('gbalist').replaceChildren(...all.map(([r, n]) => {
+    const b = make('button', { className: 'shot', onclick: () => { S.screen = n; if (r === S.room) setScreen(n); else openRoom(r); } },
+      thumbCopy(r, n), make('span', { textContent: `Room ${r}, ${screenName(n)}` }), make('small', { textContent: howIn(r, n) }));
+    b.setAttribute('aria-pressed', String(r === S.room && n === S.screen));
+    return b;
+  }));
 
   $('propshead').textContent = S.shadow ? `Properties of room ${S.room}` : 'Map properties';
   const choices = (o) => Object.entries(o).map(([k, v]) => [+k, `${k}: ${v.name || v}`]);
@@ -793,10 +1215,14 @@ function actorForm(a) {
   }
   const raw = make('input', { value: hex(a.v, 8), maxLength: 8, spellcheck: false });
   raw.onchange = () => { if (/^[0-9a-f]{1,8}$/i.test(raw.value)) set('v')(parseInt(raw.value, 16)); else { raw.value = hex(a.v, 8); toast('Use up to eight hexadecimal digits.'); } };
-  const layers = Array.from({ length: Math.max(8, a.layer + 1) }, (_, n) => [n, n ? `${n}: GBA` : '0: TV']);
+  const layers = Array.from({ length: Math.max(8, a.layer + 1) }, (_, n) => [n, screenName(n)]);
+  const t = target(a), i = S.picked, ways = [];
+  if (t && t.to !== a.layer) ways.push(make('button', { textContent: `Go to ${screenName(t.to)}`, onclick: () => follow({ i, a, ...t }) }));
+  if (canAim(a)) ways.push(make('button', { textContent: 'Choose where it leads', onclick: () => aimLink(i) }));
   return [
     make('h3', { textContent: `${actorName(a.id)} (${idText(a.id)})` }),
     make('p', { className: 'note', textContent: def.description || '' }),
+    ...(ways.length ? [make('div', { className: 'row' }, ...ways)] : []),
     make('div', { className: 'form' }, ...rows,
       ...field('x (half tiles)', '', number(a.x, 0, 255, set('x'))), ...field('y (half tiles)', '', number(a.y, 0, 255, set('y'))),
       ...field('Screen', '', chooser(layers, a.layer, (v) => { set('layer')(v); setScreen(v); })), ...field('All values (hex)', '', raw)),
@@ -868,7 +1294,13 @@ for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.c
 $('undo').onclick = undo;
 $('redo').onclick = redo;
 $('save').onclick = save;
-$('screen').onchange = (e) => setScreen(+e.target.value);
+$('gbanew').onclick = askNewGba;
+$('gbadel').onclick = deleteGba;
+$('links').onchange = drawOver;
+$('play').onclick = () => play(false);
+$('gamehere').onclick = () => play(false);
+$('gamestart').onclick = () => play(true);
+$('gamestop').onclick = stopGame;
 $('hand').onclick = () => setHand(!S.hand);
 $('grid').onchange = (e) => { S.grid = e.target.checked; drawOver(); };
 $('picture').onclick = () => $('room').toBlob((b) => download(b, `${S.name}-room${S.room}-screen${S.screen}.png`));
@@ -880,11 +1312,11 @@ onGroup('tool', 'tool', (t) => { if (S.room >= 0) setTool(t); });
 onGroup('mode', 'single', (v) => { S.single = v === '1'; showMap(); });
 for (const box of document.querySelectorAll('[data-show]')) box.onchange = drawSoon;
 addEventListener('click', (e) => { if (!$('show').contains(e.target)) $('show').open = false; });
-addEventListener('resize', () => { if (S.name) { drawOver(); if (S.tab === 'map') showMap(); } });
+addEventListener('resize', () => { if (S.name) { fitView(); if (S.tab === 'map') showMap(); } });
 addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
 
 addEventListener('keydown', (e) => {
-  if (!S.name || document.querySelector('dialog[open]') || !$('curtain').hidden) return;
+  if (!S.name || inGame() || document.querySelector('dialog[open]') || !$('curtain').hidden) return;
   const ctrl = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
   if (ctrl && key === 's') { e.preventDefault(); save(); return; }
   if (e.target.matches('input:not([type="checkbox"]), select')) return;
@@ -894,13 +1326,13 @@ addEventListener('keydown', (e) => {
     ? { z: e.shiftKey ? redo : undo, y: redo, c: a && copyActor }[key]
     : { p: () => setTool('paint'), f: () => setTool('fill'), c: () => setTool('copy'), e: () => setTool('erase'),
       g: () => $('grid').click(), x: () => setLevel(S.level ? 0 : 8), '+': () => setZoom(1), '=': () => setZoom(1), '-': () => setZoom(-1),
-      delete: a && deleteActor, backspace: a && deleteActor, escape: () => { S.placing = null; togglePicker(false); showStatus(); drawOver(); } }[key]
+      delete: a && deleteActor, backspace: a && deleteActor, escape: () => { stopAim(); S.placing = null; togglePicker(false); showStatus(); drawOver(); } }[key]
       || (/^[0-7]$/.test(key) && (() => setScreen(+key)))
       || (a && arrows && (() => editActors(() => { a.x = Math.max(0, Math.min(63, a.x + arrows[0])); a.y = Math.max(0, Math.min(63, a.y + arrows[1])); })));
   if (run && S.room >= 0) { e.preventDefault(); run(); }
 });
 addEventListener('paste', (e) => {
-  if (S.tab !== 'actors' || S.room < 0 || e.target.matches('input')) return;
+  if (S.tab !== 'actors' || S.room < 0 || e.target.matches?.('input')) return;
   pasteActor(e.clipboardData.getData('text'));
 });
 

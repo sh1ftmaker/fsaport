@@ -15,14 +15,14 @@
   <span class="gap"></span>
   <button id="undo" disabled title="Undo (Ctrl+Z)">Undo</button>
   <button id="redo" disabled title="Redo (Ctrl+Y)">Redo</button>
-  <button id="save" class="main" disabled title="Save the stage file (Ctrl+S)">Save</button>
+  <button id="play" class="main" disabled title="Play the open room in the browser game">Play</button>
+  <button id="save" disabled title="Save the stage file (Ctrl+S)">Save</button>
   <button id="aboutbtn">About</button>
 </header>
 
 <main>
   <section id="view">
     <div id="tools">
-      <label>Screen <select id="screen"></select></label>
       <span class="pair" id="level">
         <button data-level="0" title="The tiles under the players (X switches)">Ground</button>
         <button data-level="8" title="The tiles drawn over the players (X switches)">Above</button>
@@ -43,12 +43,20 @@
           <label><input type="checkbox" data-show="64"> Weather and background</label>
           <label><input type="checkbox" data-show="16"> Tiles changed by actors</label>
           <label><input type="checkbox" data-show="32"> Collision</label>
+          <label><input type="checkbox" id="links" checked> Links between screens</label>
           <label><input type="checkbox" id="grid"> Grid (G)</label>
           <button id="picture">Save as picture</button>
         </div>
       </details>
     </div>
     <div id="scroll"><div id="sheet"><canvas id="room" width="512" height="512"></canvas><canvas id="over"></canvas></div></div>
+    <div id="strip">
+      <div id="screens"></div>
+      <div id="stripbuttons">
+        <button id="gbanew" hidden>New GBA room</button>
+        <button id="gbadel" hidden></button>
+      </div>
+    </div>
     <div id="status" role="status"></div>
   </section>
 
@@ -77,6 +85,9 @@
         <button id="roomcopy">Copy</button>
         <button id="roomdel">Delete</button>
       </div>
+      <h3 id="gbahead"></h3>
+      <p class="note" id="gbanote"></p>
+      <div class="shots" id="gbalist"></div>
       <h3 id="propshead">Map properties</h3>
       <div class="form" id="props"></div>
     </div>
@@ -123,11 +134,26 @@
   <div id="stagelist"></div>
 </dialog>
 
+<dialog id="newgba">
+  <div class="row"><h2>New GBA room</h2><span class="gap"></span><button data-close>Cancel</button></div>
+  <p class="note">A cave, house or other place a player enters from the TV and sees on the GBA screen.
+  A copied room brings its tiles and actors. Its switches and doors keep their variable numbers, which the whole room shares.</p>
+  <div class="shots" id="models"></div>
+  <div class="row" id="entrancerow"><label>Players get in by <select id="entrance">
+    <option value="up">Walking up into a door, and back out</option>
+    <option value="down">Walking down into a door, and back out</option>
+    <option value="hole">Falling into a hole, with stairs back up</option>
+  </select></label></div>
+  <div class="row"><span class="gap"></span><button id="newgbago" class="main">Choose the entrance</button></div>
+</dialog>
+
 <dialog id="about">
   <h2>About this editor</h2>
   <p>This page opens the stage files of <i>The Legend of Zelda: Four Swords Adventures</i> from your own
   disc image. Everything happens in your browser. Nothing is uploaded, and your disc image is not changed.</p>
-  <p><b>Playing a saved stage:</b> extract your disc with Dolphin (right-click the game, Properties,
+  <p><b>Play</b> starts the open room in the browser game, with your changes. From a GBA room you start inside it.
+  Your saved games are not touched.</p>
+  <p><b>Playing a saved stage in Dolphin:</b> extract your disc with Dolphin (right-click the game, Properties,
   Filesystem, Extract Entire Disc). Replace the stage file in its <code id="aboutpath">Boss</code> folder with the one
   you saved here, then open the extracted <code>sys/main.dol</code> in Dolphin. Keep a copy of the original file.</p>
   <p><b>Credits:</b> the stage files are read, drawn and written by
@@ -139,6 +165,16 @@
   <a href="THIRD_PARTY_LICENSES.txt">Licenses</a> &middot; <a href="../deluxe/">Play the game</a></p>
   <div class="row"><span class="gap"></span><button data-close class="main">Close</button></div>
 </dialog>
+
+<div id="game" hidden>
+  <div class="row">
+    <strong id="gametitle"></strong><span class="note" id="gamenote">H shows the keys</span><span class="gap"></span>
+    <button id="gamehere">Restart</button>
+    <button id="gamestart">From the stage's start</button>
+    <button id="gamestop" class="main">Back to the editor</button>
+  </div>
+  <div id="playframe"></div>
+</div>
 
 <div id="curtain">
   <div class="card">
