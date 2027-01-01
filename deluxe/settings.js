@@ -590,6 +590,11 @@
       rows.push(action('Read me', 'The project page: how it works, building it, the documents.', function () {
         window.open('https://github.com/sh1ftmaker/fsaport#readme', '_blank', 'noopener');
       }));
+      if ((document.querySelector('meta[name="fsa-hosting"]') || {}).content === 'static') {
+        rows.push(action('Level editor', 'Change the levels on your own disc image (opens a new tab).', function () {
+          window.open('../editor/', '_blank', 'noopener');
+        }));
+      }
       rows.push(choice('Log', 'The page\'s log (for reporting a problem).', [[0, 'Hidden'], [1, 'Shown']],
         function () { return document.body.classList.contains('log-open') ? 1 : 0; },
         function () { var b = $('logtoggle'); if (b) b.click(); }));
