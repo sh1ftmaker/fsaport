@@ -949,7 +949,22 @@
   }
   const discQuery = new URLSearchParams(location.search);
   const discFromUrl = discQuery.get('iso') ? loadDiscFromUrl(discQuery.get('iso'), discQuery) : null;
+  // ?edited=1, in the level editor's Play window (same site): the editor hands
+  // over the disc image and the stage as it stands there. With &nosave=1 the
+  // player's memory card is left alone.
+  function editedStage() {
+    try { return discQuery.get('edited') === '1' && window.parent !== window ? window.parent.fsaEditedStage : null; } catch (e) { return null; }
+  }
   async function maybeAutoStart() {
+    const edited = editedStage();
+    if (edited) {
+      try {
+        const disc = await Module.fsaDiscReplace(Module.fsaDiscFromFile(edited.disc), edited.path, edited.bytes);
+        log(`[disc] ${edited.path} from the level editor (${edited.bytes.length} bytes)`);
+        startWith(disc);
+      } catch (e) { discErrEl.textContent = e.message || String(e); discErrEl.hidden = false; }
+      return;
+    }
     if (!discFromUrl) {
       // The disc kept in this browser (disc_store.js), unless ?keepdisc=0.
       if (!window.fsaDiscStore || discQuery.get('keepdisc') === '0') return;
