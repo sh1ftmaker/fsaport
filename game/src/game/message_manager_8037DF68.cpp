@@ -730,7 +730,7 @@ void MessageManager_804AF070::fn_803895EC(s32 player, s32 arg, bool a, bool b) {
     s32 mapped = windowIndex(player);
     for (s32 i = 0; i < 4; i++) {
         if (getMessageWindowState_8037F1E4(i) == 9) {
-            if (a) {
+            if (b) {
                 if (i == mapped) {
                     fn_8022FB1C(player, arg);
                 } else if (fn_8022CAF8(i) == 4) {
@@ -739,7 +739,7 @@ void MessageManager_804AF070::fn_803895EC(s32 player, s32 arg, bool a, bool b) {
                     fn_8022FB1C(i, arg);
                 }
             }
-            if (b) {
+            if (a) {
                 fn_8023061C(i, false);
             }
             lbl_8053AD78->mWindows[windowIndex(i)]->field_0x24 = 0;
