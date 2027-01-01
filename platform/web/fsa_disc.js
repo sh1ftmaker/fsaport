@@ -47,6 +47,46 @@ async function fsaDiscFromUrl(url) {
     return new Uint8Array(await r.arrayBuffer());
   });
 }
+// The same disc with other bytes for one file (the level editor's Play button):
+// the file table points past the image's end, where `bytes` are served. The
+// image itself is not touched.
+async function fsaDiscReplace(disc, path, bytes) {
+  const head = new DataView((await disc.read(0x424, 8)).slice().buffer);
+  const at = head.getUint32(0), size = head.getUint32(4);
+  const table = (await disc.read(at, size)).slice(), view = new DataView(table.buffer);
+  const count = view.getUint32(8), open = [{ end: count, path: '' }];
+  let entry = 0;
+  for (let i = 1; i < count && !entry; i++) {
+    while (i >= open[open.length - 1].end) open.pop();
+    let name = '';
+    for (let p = count * 12 + (view.getUint32(i * 12) & 0xFFFFFF); table[p]; p++) name += String.fromCharCode(table[p]);
+    const full = open[open.length - 1].path + name;
+    if (table[i * 12]) open.push({ end: view.getUint32(i * 12 + 8), path: full + '/' });
+    else if (full.toLowerCase() === path.toLowerCase()) entry = i * 12;
+  }
+  if (!entry) throw new Error(`The disc has no ${path}.`);
+  const extra = Math.ceil(disc.size / 0x8000) * 0x8000;
+  view.setUint32(entry + 4, extra);
+  view.setUint32(entry + 8, bytes.length);
+  const parts = [{ at, bytes: table }, { at: extra, bytes }];
+  return {
+    size: extra + Math.ceil(bytes.length / 32) * 32,
+    async read(offset, length) {
+      if (offset >= disc.size) {
+        const out = new Uint8Array(length);
+        if (offset >= extra) out.set(bytes.subarray(offset - extra, offset - extra + length));
+        return out;
+      }
+      const out = (await disc.read(offset, length)).slice();
+      for (const p of parts) {
+        const from = Math.max(offset, p.at), to = Math.min(offset + out.length, p.at + p.bytes.length);
+        if (from < to) out.set(p.bytes.subarray(from - p.at, to - p.at), from - offset);
+      }
+      return out;
+    },
+  };
+}
+Module.fsaDiscReplace = fsaDiscReplace;
 Module.fsaDiscFromFile = fsaDiscFromFile;
 Module.fsaDiscFromUrl = fsaDiscFromUrl;
 

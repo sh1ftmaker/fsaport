@@ -86,17 +86,45 @@ public static partial class Api
     public static int[] StageInfo()
         => [stage.Index, stage.Map.IsShadowBattle ? 1 : 0, stage.Map.XDimension, stage.Map.YDimension];
 
-    /// <summary>The other maps in the same file (boss991 has several).</summary>
+    /// <summary>The stage as it stands, for a test in the browser game: as map number
+    /// `index`, with the players starting in cell x, y of the map used (`single`).
+    /// That cell shows `room`, and `actors` (when given) are that room's. The open
+    /// stage does not change.</summary>
     [JSExport]
-    public static int[] OtherMaps()
+    public static byte[] PlayCopy(int index, bool single, int x, int y, int room, double[] actors)
     {
-        if (!stage.Resources.Directorys.TryGetValue(Rarc.CommonFolderTypes.Map, out var maps)) return [];
-        return maps.Files.Where(f => f.Name.Length >= 6 && int.TryParse(f.Name.AsSpan(3, 3), out _))
-            .Select(f => int.Parse(f.Name.AsSpan(3, 3))).Distinct().Order().ToArray();
+        using var copy = new Stage(new Rarc(new MemoryStream(SaveStage())));
+        if (!copy.Map.IsShadowBattle)
+        {
+            // One player alone reads the single-player map.
+            var map = copy.MapSingleplayer;
+            if (!single)
+            {
+                for (int i = 0; i < map.XDimension * map.YDimension; i++)
+                    map[i % map.XDimension, i / map.XDimension] = copy.Map[i % map.XDimension, i / map.XDimension];
+                CopyProperties(copy.Map.GetRoomProperties(0), map.GetRoomProperties(0));
+            }
+            map[x, y] = room;
+            map.StartX = x;
+            map.StartY = y;
+            if (actors.Length > 0) Fill(copy.Rooms[room].Actors, actors);
+            copy.Index = index;
+        }
+        using var file = new MemoryStream();
+        copy.WriteToStream(file);
+        return file.ToArray();
     }
 
-    [JSExport]
-    public static void OpenOtherMap(int index) => stage.LoadSubStage(index);
+    static void CopyProperties(MapProperties from, MapProperties to)
+    {
+        to.BackgroundMusicId = from.BackgroundMusicId;
+        to.ShowE3Banner = from.ShowE3Banner;
+        to.TileSheetId = from.TileSheetId;
+        to.NPCSheetID = from.NPCSheetID;
+        to.OverlayTextureId = from.OverlayTextureId;
+        to.Unknown = from.Unknown;
+        to.DisallowTingle = from.DisallowTingle;
+    }
 
     // --- the map: which room is in which cell, and the map's properties
 
@@ -197,9 +225,10 @@ public static partial class Api
         => new(new Identifier32((uint)v[0]), (byte)v[1], (byte)v[2], (byte)v[3], (uint)v[4]);
 
     [JSExport]
-    public static void SetActors(int room, double[] flat)
+    public static void SetActors(int room, double[] flat) => Fill(stage.Rooms[room].Actors, flat);
+
+    static void Fill(ActorList actors, double[] flat)
     {
-        var actors = stage.Rooms[room].Actors;
         actors.Clear();
         for (int i = 0; i < flat.Length; i += 5) actors.Add(MakeActor(flat.AsSpan(i, 5)));
     }

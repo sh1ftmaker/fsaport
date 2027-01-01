@@ -35,11 +35,28 @@ python3 -m http.server -d build/site-editor     # http://localhost:8000/
 FSA_PAGES_PATH=editor tools/publish_pages.sh build/site-editor
 ```
 
+## GBA rooms
+
+A room has the TV screen and up to seven GBA screens (caves, houses, the Shadow
+World). The strip under the room shows those in use; the Map tab lists all of
+the stage's, with how players get in. Green marks lead to another screen,
+orange rings are where players arrive: click a mark to see the other end, drag
+a ring to move it. "New GBA room" makes one, plain or copied from another in
+the stage, with its way in and out. `web/links.js` holds how the game stores
+these ways (the actors `WARP`, `CIRC`, `MJGR` and `FALL`).
+
 ## Playing an edited stage
 
-Extract your disc with Dolphin, replace the stage in
-`files/GC4Sword_usa/Boss/`, and open the extracted `sys/main.dol`. The port's
-page plays it too from a disc image that holds the edited file.
+**Play** runs the open room in the port's page, over the editor: the page gets
+the disc image and the stage as it stands (`?edited=1`, `fsaDiscReplace` in
+`platform/web/fsa_disc.js`), and the memory card stays out of it (`?nosave=1`).
+From a GBA room, the copy that is played has a hole under the players that
+leads there. A stage the game's own list does not have is played as number 090.
+The Shadow Battle maps (`boss500`) start at the title screen. It needs the
+whole disc image, and `../deluxe/` beside the editor.
+
+In Dolphin: extract your disc, replace the stage in
+`files/GC4Sword_usa/Boss/`, and open the extracted `sys/main.dol`.
 
 ## Saved files
 
