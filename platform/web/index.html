@@ -78,6 +78,7 @@
   .card h2 { margin: 0 0 8px; font-size: 18px; }
   .card p { margin: 8px 0; color: var(--muted); }
   .card #discerr { color: #ff9c8f; }
+  .card a { color: #9cc4ff; }
   .filebtn {
     display: inline-block; margin: 10px 0 4px; padding: 10px 18px; border-radius: 999px;
     background: var(--accent); color: #08111d; font-weight: 600; cursor: pointer;
@@ -299,6 +300,7 @@
       <p class="pick"><small>…or drop the .iso anywhere on this page</small></p>
       <p class="pick" id="savednote" hidden><small>The disc image you choose is kept in this browser's
         private storage, so a reload starts without choosing it again (Forget disc removes it).</small></p>
+      <p id="editorlink" hidden><small>Want to change the levels? Open the <a href="../editor/" target="_blank">level editor</a>.</small></p>
       <div id="dl" role="progressbar" aria-label="Loading disc image" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="dlbar-track"><div id="dlbar"></div></div>
         <div class="row"><span><b id="dlpct">0%</b> <span id="dlbytes"></span></span><span id="dlrate"></span></div>
@@ -354,6 +356,8 @@
   // (tools/serve.py --logs), batched, so a phone's log can be read on the
   // machine running the server. Turned off for good if the server says no.
   const fsaStatic = (document.querySelector('meta[name="fsa-hosting"]') || {}).content === 'static';
+  // The level editor (editor/) is a folder of the site next to this one.
+  document.getElementById('editorlink').hidden = !fsaStatic;
   window.fsaHosting = fsaStatic ? 'static' : 'server';
   const remote = { id: Math.random().toString(36).slice(2, 10), buf: [], sent: 0, on: !fsaStatic, timer: 0 };
   function remoteQueue(line, urgent) {

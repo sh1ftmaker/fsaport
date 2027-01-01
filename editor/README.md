@@ -1,0 +1,53 @@
+# The level editor
+
+https://sh1ftmaker.github.io/fsaport/editor/ edits the stage files of *The
+Legend of Zelda: Four Swords Adventures* (`GC4Sword_usa/Boss/boss*.arc`) in the
+browser: the map of each stage, its rooms, their tiles and their actors. It
+reads the stages and the game's pictures from your own disc image (the one kept
+by the port's page, or one you choose), uploads nothing, and saves the edited
+stage as a file.
+
+## Whose work it is
+
+The stage format, the drawing and every name and description are
+[FSALib and FSALib.Rendering](https://github.com/Venomalia/EFSAdvent) by
+Venomalia (MIT license), the libraries behind **EFSAdvent**, the level editor
+for Windows. Jaytheham made the first EFSAdvent and did most of the original
+research. Here the two libraries are compiled to WebAssembly behind a new page;
+no code of the Windows editor itself is used (it has no license), and none of
+the game files in its repository.
+
+EFSAdvent can do more: Tiled import and export, stamps, and a sprite converter.
+
+## Parts
+
+| File | What it is |
+|---|---|
+| `Api.cs`, `Editor.csproj` | the calls the page makes into the libraries |
+| `fsalib.patch` | changes to the libraries, each with its reason |
+| `web/` | the page |
+| `tools/build_editor.sh` | fetches the libraries at a fixed commit, patches, builds the folder for the site |
+| `tools/check_editor_data.py` | proves that nothing from the disc is in it |
+
+```sh
+FSA_CHECK_DISC=path/to/G4SE01.iso tools/build_editor.sh build/site-editor
+python3 -m http.server -d build/site-editor     # http://localhost:8000/
+FSA_PAGES_PATH=editor tools/publish_pages.sh build/site-editor
+```
+
+## Playing an edited stage
+
+Extract your disc with Dolphin, replace the stage in
+`files/GC4Sword_usa/Boss/`, and open the extracted `sys/main.dol`. The port's
+page plays it too from a disc image that holds the edited file.
+
+## Saved files
+
+Opening and saving each of the 77 stages on the disc gives back every room file
+and every picture unchanged, byte for byte. What differs: 32 map tables get a
+tenth value, 0, that the game does not read; five rooms of `boss202` that have
+actors but no tile files get empty ones; three leftovers under names the game
+never asks for (such as `d_oldmap042_06_2`) are dropped; and the actors of a
+room you changed are sorted by place.
+`boss991.arc` is not offered: it bundles 17 maps that are also on the disc one
+by one.

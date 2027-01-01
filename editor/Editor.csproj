@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The level editor's engine: Venomalia's FSALib and FSALib.Rendering (MIT)
+       compiled to WebAssembly, plus Api.cs, which the page calls. Built by
+       tools/build_editor.sh, which fetches the library sources (FsaLibDir). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FsaEditor</RootNamespace>
+    <AssemblyName>FsaEditor</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <SupportedOSPlatform>browser</SupportedOSPlatform>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- GitHub Pages compresses by itself; the .br/.gz copies would never be served. -->
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(FsaLibDir)/FSALib.Rendering/FSALib.Rendering.csproj" SetTargetFramework="TargetFramework=net10.0" />
+    <!-- Its JSON definitions are read by reflection: keep the whole library. -->
+    <TrimmerRootAssembly Include="FSALib" />
+  </ItemGroup>
+
+</Project>

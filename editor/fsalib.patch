@@ -1,0 +1,111 @@
+Changes to FSALib, applied by tools/build_editor.sh:
+- Assets.cs: one JsonSerializerOptions for all definition files. A new one per
+  file analysed the types again 372 times (1.7 s in a browser).
+  It also ignores upper and lower case in names and takes numbers in quotes, as
+  the JSON library used on Windows does: the actor files write "rendering" for
+  Rendering, and without this no actor has a picture.
+- MapLayout.cs: map tables end their lines with CR LF on every system (the
+  game's parser, fn_802D3D48, looks for exactly that; .NET outside Windows
+  writes LF) and start without a byte order mark, as on the disc. In a Shadow
+  Battle map the eighth value of a room is written back (the fifth was).
+- Rarc.DirectoryNode.cs: folders made again on saving are named "szs", "bin",
+  "map" as on the disc, without the space that fills up the four letters.
+- ActorList.cs: a room whose actors were not changed keeps them in the order of
+  its file; the library sorts them.
+diff --git a/FSALib/ActorList.cs b/FSALib/ActorList.cs
+index ada148d..dbc17f4 100644
+--- a/FSALib/ActorList.cs
++++ b/FSALib/ActorList.cs
+@@ -145,19 +145,29 @@ namespace FSALib
+             return index;
+         }
+ 
++        private Actor[]? _fileOrder;
++
+         /// <inheritdoc/>
+         public void ReadFromStream(Stream source)
+         {
+             Clear();
+             source.ReadCollection(Items, (int)source.Length / 11);
+             Items.RemoveAt(Items.Count - 1); // Remove Null Actor
++            _fileOrder = System.Linq.Enumerable.ToArray(Items);
+             ((List<Actor>)Items).Sort();
+         }
+ 
+         /// <inheritdoc/>
+         public void WriteToStream(Stream dest)
+         {
+-            dest.WriteCollection(Items);
++            IList<Actor> items = Items;
++            if (_fileOrder != null && _fileOrder.Length == Items.Count)
++            {
++                var sorted = (Actor[])_fileOrder.Clone();
++                Array.Sort(sorted);
++                if (System.Linq.Enumerable.SequenceEqual(sorted, Items)) items = _fileOrder;
++            }
++            dest.WriteCollection(items);
+             dest.Write(Actor.Null);
+         }
+ 
+diff --git a/FSALib/Assets.cs b/FSALib/Assets.cs
+index 5c77239..4279fee 100644
+--- a/FSALib/Assets.cs
++++ b/FSALib/Assets.cs
+@@ -186,14 +186,18 @@ namespace FSALib
+     string json = reader.ReadToEnd();
+     return JsonConvert.DeserializeObject<TValue>(json);
+ #else
+-            var options = new JsonSerializerOptions();
+-            options.Converters.Add(new JsonStringEnumConverter());
+-            options.Converters.Add(new Identifier32Converter());
+-            return JsonSerializer.Deserialize<TValue>(stream, options);
++            return JsonSerializer.Deserialize<TValue>(stream, ReadOptions);
+ #endif
+         }
+ 
+ #if !NETSTANDARD && !NET20_OR_GREATER
++        private static readonly JsonSerializerOptions ReadOptions = new JsonSerializerOptions
++        {
++            PropertyNameCaseInsensitive = true,
++            NumberHandling = JsonNumberHandling.AllowReadingFromString,
++            Converters = { new JsonStringEnumConverter(), new Identifier32Converter() }
++        };
++
+         private sealed class Identifier32Converter : JsonConverter<Identifier32>
+         {
+             public override Identifier32 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+diff --git a/FSALib/MapLayout.cs b/FSALib/MapLayout.cs
+index e7ae14d..94cb1f1 100644
+--- a/FSALib/MapLayout.cs
++++ b/FSALib/MapLayout.cs
+@@ -188,7 +188,7 @@ namespace FSALib
+         /// <inheritdoc/>
+         public void WriteToStream(Stream dest)
+         {
+-            using StreamWriter writer = new StreamWriter(dest, Encoding.UTF8, 1024, true);
++            using StreamWriter writer = new StreamWriter(dest, new UTF8Encoding(false), 1024, true) { NewLine = "\r\n" };
+             if (!IsShadowBattle)
+             {
+                 writer.WriteLine($"map{Index:D3},{StartX},{StartY},{BackgroundMusicId},{ShowE3Banner},{TileSheetId},{NPCSheetID},{OverlayTextureId},{Unknown},{DisallowTingle}");
+@@ -211,7 +211,7 @@ namespace FSALib
+                 for (int i = 0; i < DIMENSION; i++)
+                 {
+                     ShadowMapProperties room = _shadowRooms[i];
+-                    writer.WriteLine($"{room.RoomIndex},{room.BackgroundMusicId},{room.ShowE3Banner},{room.TileSheetId},{room.Unknown},{room.NPCSheetID},{room.OverlayTextureId},{room.Unknown},{room.DisallowTingle}");
++                    writer.WriteLine($"{room.RoomIndex},{room.BackgroundMusicId},{room.ShowE3Banner},{room.TileSheetId},{room.Unknown},{room.NPCSheetID},{room.OverlayTextureId},{room.Unknown2},{room.DisallowTingle}");
+                 }
+                 writer.WriteLine("end,,,,,,,,");
+             }
+diff --git a/FSALib/Rarc.DirectoryNode.cs b/FSALib/Rarc.DirectoryNode.cs
+index 9655aff..4440e53 100644
+--- a/FSALib/Rarc.DirectoryNode.cs
++++ b/FSALib/Rarc.DirectoryNode.cs
+@@ -202,7 +202,7 @@ namespace FSALib
+             {
+                 if (!Directorys.TryGetValue(key, out DirectoryNode? directory))
+                 {
+-                    directory = new DirectoryNode(((string)key).ToLower());
++                    directory = new DirectoryNode(((string)key).TrimEnd().ToLower());
+                     Directorys.Add(key, directory);
+                 }
+ 
