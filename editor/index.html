@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<title>Four Swords Adventures level editor</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+
+<header>
+  <button id="stagebtn" disabled>Stages</button>
+  <strong id="stagename"></strong>
+  <span class="gap"></span>
+  <button id="undo" disabled title="Undo (Ctrl+Z)">Undo</button>
+  <button id="redo" disabled title="Redo (Ctrl+Y)">Redo</button>
+  <button id="save" class="main" disabled title="Save the stage file (Ctrl+S)">Save</button>
+  <button id="aboutbtn">About</button>
+</header>
+
+<main>
+  <section id="view">
+    <div id="tools">
+      <label>Screen <select id="screen"></select></label>
+      <span class="pair" id="level">
+        <button data-level="0" title="The tiles under the players (X switches)">Ground</button>
+        <button data-level="8" title="The tiles drawn over the players (X switches)">Above</button>
+      </span>
+      <span class="pair" id="zoom">
+        <button data-zoom="-1" title="Zoom out (-)">&minus;</button>
+        <button data-zoom="0" title="Fit the window">Fit</button>
+        <button data-zoom="1" title="Zoom in (+)">+</button>
+      </span>
+      <button id="hand" aria-pressed="false" title="Drag to move the view (or the middle mouse button)">Move</button>
+      <details id="show">
+        <summary>Show</summary>
+        <div>
+          <label><input type="checkbox" data-show="1" checked> Ground</label>
+          <label><input type="checkbox" data-show="4" checked> Above the players</label>
+          <label><input type="checkbox" data-show="2" checked> Actors</label>
+          <label><input type="checkbox" data-show="8" checked> Overlay picture</label>
+          <label><input type="checkbox" data-show="64"> Weather and background</label>
+          <label><input type="checkbox" data-show="16"> Tiles changed by actors</label>
+          <label><input type="checkbox" data-show="32"> Collision</label>
+          <label><input type="checkbox" id="grid"> Grid (G)</label>
+          <button id="picture">Save as picture</button>
+        </div>
+      </details>
+    </div>
+    <div id="scroll"><div id="sheet"><canvas id="room" width="512" height="512"></canvas><canvas id="over"></canvas></div></div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <aside>
+    <nav id="tabs">
+      <button data-tab="map">Map</button>
+      <button data-tab="tiles">Tiles</button>
+      <button data-tab="actors">Actors</button>
+    </nav>
+
+    <div class="tab" id="tab-map">
+      <div class="row">
+        <span class="pair" id="mode">
+          <button data-single="0">Multiplayer map</button>
+          <button data-single="1">Single-player map</button>
+        </span>
+      </div>
+      <canvas id="map"></canvas>
+      <div class="row" id="cellrow">
+        <label>Room in this cell <select id="cell"></select></label>
+        <button id="start">Start here</button>
+      </div>
+      <div class="row">
+        <label>Open room <select id="roomlist"></select></label>
+        <button id="roomnew">New</button>
+        <button id="roomcopy">Copy</button>
+        <button id="roomdel">Delete</button>
+      </div>
+      <h3 id="propshead">Map properties</h3>
+      <div class="form" id="props"></div>
+    </div>
+
+    <div class="tab" id="tab-tiles">
+      <div class="row">
+        <span class="pair" id="tool">
+          <button data-tool="paint" title="P">Paint</button>
+          <button data-tool="fill" title="F">Fill</button>
+          <button data-tool="copy" title="C, or drag with the right button">Copy</button>
+          <button data-tool="erase" title="E">Erase</button>
+        </span>
+        <canvas id="brush" width="48" height="48"></canvas>
+      </div>
+      <p class="note" id="tileinfo"></p>
+      <div id="setscroll"><canvas id="tileset" width="256" height="1024"></canvas></div>
+    </div>
+
+    <div class="tab" id="tab-actors">
+      <div id="picker" hidden>
+        <div class="row">
+          <input id="find" type="search" placeholder="Search actors" autocomplete="off">
+          <select id="category"></select>
+          <button id="pickclose">Cancel</button>
+        </div>
+        <ul id="found" class="list"></ul>
+      </div>
+      <div id="actorpane">
+        <div class="row">
+          <button id="actoradd" class="main">Add actor</button>
+          <button id="actorcopy">Copy</button>
+          <button id="actorpaste">Paste</button>
+          <button id="actordel">Delete</button>
+        </div>
+        <ul id="actorlist" class="list"></ul>
+        <div id="actorform"></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="stages">
+  <div class="row"><h2>Stages</h2><span class="gap"></span><button id="otherfile">Open a file</button><button data-close>Close</button></div>
+  <div id="stagelist"></div>
+</dialog>
+
+<dialog id="about">
+  <h2>About this editor</h2>
+  <p>This page opens the stage files of <i>The Legend of Zelda: Four Swords Adventures</i> from your own
+  disc image. Everything happens in your browser. Nothing is uploaded, and your disc image is not changed.</p>
+  <p><b>Playing a saved stage:</b> extract your disc with Dolphin (right-click the game, Properties,
+  Filesystem, Extract Entire Disc). Replace the stage file in its <code id="aboutpath">Boss</code> folder with the one
+  you saved here, then open the extracted <code>sys/main.dol</code> in Dolphin. Keep a copy of the original file.</p>
+  <p><b>Credits:</b> the stage files are read, drawn and written by
+  <a href="https://github.com/Venomalia/EFSAdvent">FSALib</a>, by Venomalia (MIT license). It is the library behind
+  <b>EFSAdvent</b>, the level editor for Windows, which has more features: Tiled import and export, stamps,
+  and a sprite converter. Jaytheham made the first EFSAdvent and did most of the original research.
+  The names and descriptions of actors and tiles are from FSALib too.</p>
+  <p>Not affiliated with or endorsed by Nintendo.
+  <a href="THIRD_PARTY_LICENSES.txt">Licenses</a> &middot; <a href="../deluxe/">Play the game</a></p>
+  <div class="row"><span class="gap"></span><button data-close class="main">Close</button></div>
+</dialog>
+
+<div id="curtain">
+  <div class="card">
+    <h1>Level editor</h1>
+    <p>For <i>The Legend of Zelda: Four Swords Adventures</i></p>
+    <p id="loading">Loading&hellip;</p>
+    <div id="choose" hidden>
+      <label class="filebtn" for="file">Choose your disc image</label>
+      <p>An <code>.iso</code> or <code>.gcm</code> of the game. It is read on this device and never uploaded.
+      If you keep your disc in <a href="../deluxe/">the browser game</a>, the editor finds it there.</p>
+      <p>Already extracted the disc? Choose <code>data.arc</code> and a stage such as
+      <code>Boss/boss010.arc</code> together.</p>
+    </div>
+    <p id="error" role="alert"></p>
+    <p class="small">Built on <a href="https://github.com/Venomalia/EFSAdvent">Venomalia's FSALib</a>, the library behind EFSAdvent.</p>
+  </div>
+</div>
+<input id="file" type="file" multiple accept=".iso,.gcm,.arc">
+<div id="toast" role="status" hidden></div>
+
+<script src="disc_store.js"></script>
+<script type="module" src="editor.js"></script>
+</body>
+</html>
