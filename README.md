@@ -11,6 +11,11 @@ freely for the port, and the GameCube's hardware is replaced, not emulated.
 browser and never uploaded). The site runs the `deluxe` branch: this port plus
 multiplayer and a settings menu.
 
+**Edit the levels in your browser: https://sh1ftmaker.github.io/fsaport/editor/**
+(the same disc image; `editor/` on the `deluxe` branch). Built on
+[FSALib](https://github.com/Venomalia/EFSAdvent) by Venomalia, the library
+behind the EFSAdvent editor for Windows.
+
 **This repository and its builds contain no game data.** You supply your own
 disc. The game data with no source form (two fonts, a message file, a DSP
 microcode fragment, and the tables listed in `tools/globals_layout.json`) is
